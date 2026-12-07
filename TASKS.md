@@ -26,6 +26,19 @@ If MAT is new to Python: swap M4 with D5 (both 2 h) and pair with CS-2 on M7.
   S0 → D1 → F2 → F5 → F6 → F7 → E5 → M5 → M10 → M11 → M12 → N12 → S3
 - **Report and code** are due 3 business days before the presentation, so S2 must finish before then.
 
+## The three problems
+
+When a task says (a), (b) or (c), it means one of the things the computer has to guess from the brain signal:
+
+| Problem | The question | Recordings | Pure luck |
+|---|---|---|---|
+| (a) | In-ear earphones or bone conduction? | ex05–ex10 | 50% |
+| (b) | With **in-ear** earphones: song in own language, foreign language, or neutral music? | ex05–ex07 | 33% |
+| (c) | The same three, with **bone conduction** | ex08–ex10 | 33% |
+
+"(b) vs (c)" asks whether the music types are easier to tell apart with one kind of headphone than the other.
+All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The experiments".
+
 ## Words used below
 
 | Term | Meaning |

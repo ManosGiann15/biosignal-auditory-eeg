@@ -131,6 +131,19 @@ In tables and code, the column `experiment` always means the recording number.
 12 recordings × 20 people = 240, about 2 minutes each. ex03 and ex04 are not in the files. Everyone did ex05 to
 ex10 in this same order.
 
+## Problems (what the computer has to guess)
+
+We give the computer a piece of brain signal and it guesses what the person was doing. Each kind of guess is a
+**problem**.
+
+| Problem | The question | Recordings used | Possible answers | Pure luck | Asked by |
+|---|---|---|---|---|---|
+| `a` | Was the sound heard through in-ear earphones or bone conduction? | ex05–ex10 | in-ear, bone | 50% | assignment |
+| `b` | With **in-ear** earphones, what kind of music was it? | ex05, ex06, ex07 | own language, foreign language, neutral | 33% | assignment |
+| `c` | With **bone conduction**, what kind of music was it? | ex08, ex09, ex10 | own language, foreign language, neutral | 33% | assignment |
+| `control` | Were the eyes open or closed? | ex01, ex02 | open, closed | 50% | our check that the code works |
+| `drift` | Was this the first or the third rest session? | ex01, sessions 1 and 3 | first, third | 50% | our check on time passing |
+
 ## Runs (what we do)
 
 **Main settings:** all features, logistic regression, compared with the person's rest, 4 s windows with 50% overlap,
