@@ -9,11 +9,11 @@ Tick a box when its "done when" check passes. Tasks are in dependency order, wit
 
 | Code | Name | Background | Python (assumed, please correct) | Own | Shared | Total |
 |---|---|---|---|---|---|---|
-| CS-1 | _name_ | computer science | comfortable | 30 h | 9 h | 39 h |
-| CS-2 | _name_ | computer science | comfortable | 30 h | 9 h | 39 h |
-| BME | _name_ | biomedical engineering | working knowledge | 30 h | 9 h | 39 h |
-| MAT | _name_ | materials engineering | working knowledge | 30 h | 9 h | 39 h |
-| NUR | _name_ | nursing | none needed | 30 h | 9 h | 39 h |
+| CS-1 | Giannis | computer science | comfortable | 30 h | 9 h | 39 h |
+| CS-2 | Manos | computer science | comfortable | 30 h | 9 h | 39 h |
+| BME | Mhtsos (team lead) | biomedical engineering | working knowledge | 30 h | 9 h | 39 h |
+| MAT | Giorgos | materials engineering | working knowledge | 30 h | 9 h | 39 h |
+| NUR | Zoe | nursing | none needed | 30 h | 9 h | 39 h |
 
 Hours are estimates. If a task runs far over, split it and move a piece to someone who is ahead.
 If MAT is new to Python: swap M4 with D5 (both 2 h) and pair with CS-2 on M7.
@@ -59,16 +59,16 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
 ## Shared: start
 
-- [ ] **S0 · Freeze the interfaces** (3 h each) ⛔
+- [x] **S0 · Freeze the interfaces** (3 h each) ⛔
 
   Agree on what each part of the project receives and produces. After this, everyone can work at the same time without waiting for each other's code. Do it in one meeting.
 
   1. Start from the interface table in `CLAUDE.md`.
   2. Write one small example (5 rows) of each file, so there is no doubt about column names.
-  3. Decide how to label the three problems, which classifier is the main one (decide now, not after seeing scores), and whether long recordings are cut to 120 s.
-  4. Fill in names, and ask the lecturers for the report template if nobody has it.
+  3. Decide how to label the three problems, how the classifiers are reported (decide now, not after seeing scores), and whether long recordings are cut to 120 s.
+  4. Fill in names.
 
-  ✅ **Done when:** `docs/INTERFACES.md` is approved by all five. It fixes: the feature parquet (`subject, experiment, condition, session, window`, then `family__location__band` columns); signal array and config keys; columns of the predictions, per-fold metrics, summary and importance files; label encoding; primary model, feature set and level for (b) vs (c). `pyarrow` is in `requirements.txt`, names are filled in below, and the report template is in `docs/`.
+  ✅ **Done when:** `docs/INTERFACES.md` is approved by all five. It fixes: the feature parquet (`subject, experiment, condition, session, window`, then `family__location__band` columns); signal array and config keys; columns of the predictions, per-fold metrics, summary and importance files; label encoding; model reporting rule, feature set and level for (b) vs (c). `pyarrow` is in `requirements.txt`, and names are filled in below. We do not have the report template yet; it does not hold up S0 (S1 needs it).
 
   <sub>Owner: all five · Wait for: nothing · Waiting on you: everything · Milestone: baseline</sub>
 
@@ -302,7 +302,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
   1. Time one shuffle first. A rough guide is 10 core-hours for 500 shuffles of one logistic-regression result with all features.
   2. Run on several cores or overnight, and save the shuffled scores.
 
-  ✅ **Done when:** Every primary result has a p-value; number of permutations and runtime recorded. Budget cores: this is the slowest step.
+  ✅ **Done when:** All 16 main-settings results (four classifiers, (a), (b), (c) and drift) have a p-value; number of permutations and runtime recorded. Budget cores: this is the slowest step.
 
   <sub>Owner: CS-2 · Wait for: E5, E6 · Waiting on you: D11, E11, N9 · Milestone: results</sub>
 
@@ -523,7 +523,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   Write down **before seeing results** how they will be judged, so nobody picks the test that looks best.
 
-  1. Which model, score and level are the main comparison for (b) vs (c).
+  1. Which score and level are the main comparison for (b) vs (c), and how to correct for four classifiers.
   2. Which statistical tests, and how to correct when there are many of them.
   3. Which settings the ablations will vary.
 

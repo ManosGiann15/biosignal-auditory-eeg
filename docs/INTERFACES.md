@@ -1,6 +1,6 @@
 # Interfaces — kickoff call sheet
 
-**Status: DRAFT — not yet approved.** This is task S0.
+**Status: APPROVED.** This is task S0.
 
 An "interface" is just the agreement on **what you hand to the next person, and in what shape**. Once we agree,
 everyone can work at the same time using fake data.
@@ -18,11 +18,11 @@ Share one screen, one person types.
 
 | Code | ✍️ Name | ✍️ GitHub username | In one line |
 |---|---|---|---|
-| CS-1 | | | gets the data, cleans it, makes the project run |
-| CS-2 | | | trains and tests the models |
-| BME | | | turns signal into features |
-| MAT | | | experiments, statistics, figures |
-| NUR | | _(optional)_ | literature, interpretation, slides |
+| CS-1 | Giannis | gianniskontaxis | gets the data, cleans it, makes the project run |
+| CS-2 | Manos | ManosGiann15 | trains and tests the models |
+| BME | Mhtsos (team lead) | DemyPrapa | turns signal into features |
+| MAT | Giorgos | giorgossoul | experiments, statistics, figures |
+| NUR | Zoe | _(optional)_ | literature, interpretation, slides |
 
 ## Step 2 · See how the work connects (5 min)
 
@@ -36,11 +36,11 @@ Each person reads their row aloud and says "OK" or "I need something else".
 
 | | You get | You give | Start right after the call | ✍️ OK? |
 |---|---|---|---|---|
-| CS-1 | raw files from PhysioNet | clean signal in windows; fake data for everyone | **D1 first** (others wait for it), then D2–D4 | [ ] |
-| CS-2 | feature table | predictions and scores | E2, then E1 once D1 is done | [ ] |
-| BME | clean signal in windows | feature table; which features differ | F1, then F2 once D1 is done | [ ] |
-| MAT | feature table, scores | statistics, importance ranking, figure style | M1, M2 | [ ] |
-| NUR | results from BME and MAT | introduction, interpretation, deck | N1, N6 | [ ] |
+| CS-1 | raw files from PhysioNet | clean signal in windows; fake data for everyone | **D1 first** (others wait for it), then D2–D4 | [x] |
+| CS-2 | feature table | predictions and scores | E2, then E1 once D1 is done | [x] |
+| BME | clean signal in windows | feature table; which features differ | F1, then F2 once D1 is done | [x] |
+| MAT | feature table, scores | statistics, importance ranking, figure style | M1, M2 | [x] |
+| NUR | results from BME and MAT | introduction, interpretation, deck | N1, N6 | [x] |
 
 Task codes are explained in `TASKS.md`.
 
@@ -52,58 +52,70 @@ For each one, the leader reads it out. Tick **Keep** unless someone has a reason
 than they are.
 
 ### 1. Which classifier is our main one? — CS-2 leads
-We will run four. We name one now so nobody picks the winner afterwards.
+We run four.
 - [ ] Keep: **logistic regression**
-- [ ] ✍️ Change to: ________
+- [x] ✍️ Change to: **no main classifier.** All four are implemented, evaluated and reported, in search of the best
+      one. The side experiments also use all four. If we call one the best, we say it was chosen after seeing the
+      scores, so its number is probably optimistic. p-values are corrected for testing four models (method set in M2).
 
 ### 2. Which features do we treat as the main result? — BME leads
-- [ ] Keep: **all features, each compared with the same person's resting EEG**
+- [x] Keep: **all features, each compared with the same person's resting EEG**
 - [ ] ✍️ Change to: ________
 
 ### 3. How do we answer "in-ear or bone: which separates music types better?" — MAT leads
 For each person we compare their accuracy in-ear with their accuracy by bone conduction.
-- [ ] Keep: **accuracy over 4-second windows** (per recording, a person can only score 0, 1/3, 2/3 or 1, which is
+- [x] Keep: **accuracy over 4-second windows** (per recording, a person can only score 0, 1/3, 2/3 or 1, which is
       too coarse to compare; we still report it)
 - [ ] ✍️ Change to: ________
 
+One paired test per classifier, corrected for four tests (method set in M2).
+
 ### 4. A few recordings are longer than 2 minutes. Cut them? — CS-1 leads
-- [ ] Keep: **yes, cut everything to 120 s**
+- [x] Keep: **yes, cut everything to 120 s**
 - [ ] ✍️ Change to: ________
 
 ### 5. Which frequencies do we use? — BME leads
-- [ ] Keep: **filter 1–45 Hz; delta 1–4, theta 4–8, alpha 8–13, beta 13–30, gamma 30–45**
+- [x] Keep: **filter 1–45 Hz; delta 1–4, theta 4–8, alpha 8–13, beta 13–30, gamma 30–45**
 - [ ] ✍️ Change to: ________
 
 ### 6. Which band ratios? — BME leads
-- [ ] Keep: **theta/beta, theta/alpha, alpha/beta** (170 features in total)
+- [x] Keep: **theta/beta, theta/alpha, alpha/beta** (170 features in total)
 - [ ] ✍️ Change to: ________
 
+These are commonly used ratios. We found no paper showing they are optimal, so we do not claim it.
+References (from PubMed; **open and check each one before citing it**):
+- theta/beta and attentional control: Putman et al. 2014, https://doi.org/10.3758/s13415-013-0238-7
+- theta and upper alpha with sleep pressure (the two bands, not the ratio): Klimesch 1999,
+  https://doi.org/10.1016/s0165-0173(98)00056-3
+- alpha/beta and relaxation during sounds: Li et al. 2022, https://doi.org/10.1121/10.0012222
+- limitation, band ratios are non-specific: Donoghue et al. 2020, https://doi.org/10.1523/ENEURO.0192-20.2020
+
 ### 7. File type for the feature table? — CS-1 leads
-- [ ] Keep: **parquet** (small and fast; `pyarrow` must be added to `requirements.txt`)
+- [x] Keep: **parquet** (small and fast; `pyarrow` must be added to `requirements.txt`)
 - [ ] Use CSV instead (opens in Excel, nothing extra to install)
 
 ### 8. A recording's windows vote and two classes tie. Who wins? — CS-2 leads
-- [ ] Keep: **the one the model was more confident about**
+- [x] Keep: **the one the model was more confident about**
 - [ ] ✍️ Change to: ________
 
 ### 9. Subject S19 is listed as Italian but noted "Fluent in Italian". What do we do? — NUR leads
-- [ ] Keep: **leave the data as it is and mention the inconsistency in limitations**
+- [x] Keep: **leave the data as it is and mention the inconsistency in limitations**
 - [ ] ✍️ Change to: ________
 
 ### 10. Who gets the report template? — NUR leads
-✍️ Name: ________ → put it in `docs/`
+✍️ Name: **Mhtsos** (talks with the lab) → put it in `docs/`
 
 ## Step 4 · Before you hang up (3 min)
 
-- [ ] CS-1 and CS-2 skimmed Part B and accept the file names and columns
-- [ ] Names copied into `TASKS.md`
-- [ ] If parquet: `pyarrow` added to `requirements.txt`
-- [ ] If anything changed in decisions 4–8: the matching lines in Part B were edited
-- [ ] Everyone agrees → change the status at the top to **APPROVED**
+- [x] CS-1 and CS-2 skimmed Part B and accept the file names and columns
+- [x] Names copied into `TASKS.md`
+- [x] If parquet: `pyarrow` added to `requirements.txt`
+- [x] If anything changed in decisions 4–8: the matching lines in Part B were edited
+- [x] Everyone agrees → change the status at the top to **APPROVED**
 
 | CS-1 | CS-2 | BME | MAT | NUR |
 |---|---|---|---|---|
-| [ ] | [ ] | [ ] | [ ] | [ ] |
+| [x] | [x] | [x] | [x] | [x] |
 
 ---
 
@@ -146,26 +158,26 @@ We give the computer a piece of brain signal and it guesses what the person was 
 
 ## Runs (what we do)
 
-**Main settings:** all features, logistic regression, compared with the person's rest, 4 s windows with 50% overlap,
-EMD off. (If decision 1 or 2 changes, these change too.)
+**Main settings:** all features, all four classifiers, compared with the person's rest, 4 s windows with 50% overlap,
+EMD off. (If decision 2 changes, these change too.)
 
 | # | Run | Question it answers | Problems | Settings | How many | Task |
 |---|---|---|---|---|---|---|
 | 1 | Code check | Does our code work? | `control` | band power, logistic regression, no rest comparison | 1 | E4 |
 | 2 | Baseline | What does a simple model get? | `a` | same as run 1 | 1 | E4 |
 | 3 | Model comparison (**main results**) | How well can each classifier do? | `a`, `b`, `c` | all features; 4 classifiers, each with and without rest comparison | 24 | E5 |
-| 4 | Window size | Does window length or overlap matter? | `a`, `b`, `c` | main settings with 2, 4, 8 s and 0%, 50% (4 s / 50% is already in run 3) | 15 | M5 |
-| 5 | EMD | Does EMD cleaning help? | `a`, `b`, `c` | main settings, EMD on | 3 | M6 |
-| 6 | Time-order check | Can time passing alone be detected? | `drift` | main settings | 1 | M8 |
-| | | | | **Total** | **45** | |
+| 4 | Window size | Does window length or overlap matter? | `a`, `b`, `c` | main settings with 2, 4, 8 s and 0%, 50% (4 s / 50% is already in run 3) | 60 | M5 |
+| 5 | EMD | Does EMD cleaning help? | `a`, `b`, `c` | main settings, EMD on | 12 | M6 |
+| 6 | Time-order check | Can time passing alone be detected? | `drift` | main settings | 4 | M8 |
+| | | | | **Total** | **102** | |
 
 Then we study the results:
 
 | Step | Uses | Task |
 |---|---|---|
-| Luck (shuffle) test | at least the three main-settings runs for `a`, `b`, `c`, and run 6 | E7, M8 |
-| In-ear vs bone: which separates music types better? | main-settings runs for `b` and `c` | M9 |
-| Which features does the model rely on? | main-settings runs for `a`, `b`, `c` | M7 |
+| Luck (shuffle) test | the 12 main-settings results for `a`, `b`, `c` and the 4 of run 6, 500 shuffles each | E7, M8 |
+| In-ear vs bone: which separates music types better? | main-settings runs for `b` and `c`, per classifier | M9 |
+| Which features does the model rely on? | main-settings runs for `a`, `b`, `c`, per classifier | M7 |
 | Does the rest comparison help? | pairs inside run 3 | M6 |
 | Which features differ between conditions? (no classifier) | feature table | F9 |
 

@@ -97,4 +97,5 @@ repo and reproduces every table. These shared pieces need an owner too.
 - Fixed random seeds. Never commit `data/` or the course PDFs.
 - Run `python -m pytest` before committing.
 - Never pick the "best" classifier or feature set on the outer-fold scores and then present that score as an
-  unbiased estimate. Report all, and agree on a primary model before looking at results.
+  unbiased estimate. There is no single primary classifier (team decision, S0): report all four, and if one is
+  called best, say it was chosen after seeing the scores.
