@@ -78,7 +78,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 **You hand over:** loader, cleaning code, run script, Colab notebook, README.  
 **You present:** what the data are and how they were cleaned.
 
-- [ ] **D1 · Shared repo and stub data** (2 h) ⛔
+- [ ] **D1 · Shared repo and stub data** (2 h)
 
   Put the project on GitHub and make **fake data** that looks like the real thing, so the others can start before your code is finished.
 
@@ -90,7 +90,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: S0 · Waiting on you: D6, E1, F2, M3 · Milestone: baseline</sub>
 
-- [ ] **D2 · Download script and loader** (3 h) ⛔
+- [ ] **D2 · Download script and loader** (3 h)
 
   Get the dataset onto any computer and read it correctly.
 
@@ -102,7 +102,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: S0 · Waiting on you: D5, E4, F7 · Milestone: baseline</sub>
 
-- [ ] **D3 · Resample, notch, band-pass, detrend** (3 h) ⛔
+- [ ] **D3 · Resample, notch, band-pass, detrend** (3 h)
 
   Clean the signal: remove the large constant offset, slow drift and the 50 Hz mains hum, and keep the frequencies of brain activity.
 
@@ -114,7 +114,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: S0 · Waiting on you: D5, D7, E4, F7 · Milestone: baseline</sub>
 
-- [ ] **D4 · Windowing and duration cap** (2 h) ⛔
+- [ ] **D4 · Windowing and duration cap** (2 h)
 
   Cut each recording into short overlapping pieces (windows). The classifiers learn from these pieces.
 
@@ -366,7 +366,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 **You hand over:** feature code, feature list, per-feature statistics.  
 **You present:** which features were used and what differs.
 
-- [ ] **F1 · Feature dictionary and band limits** (2 h) ⛔
+- [ ] **F1 · Feature dictionary and band limits** (2 h)
 
   List every number you will compute from the EEG and what it means. This is the plan for your code and the base for NUR's interpretation.
 
@@ -507,7 +507,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 **You hand over:** figure style, analysis plan, ablations, statistics, importance ranking.  
 **You present:** the experiments and the in-ear vs bone answer.
 
-- [ ] **M1 · Shared figure style** (2 h) ⛔
+- [ ] **M1 · Shared figure style** (2 h)
 
   Make all figures look like they belong to one report. Do this early so others use it from the start.
 
@@ -519,7 +519,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: MAT · Wait for: S0 · Waiting on you: D9, E9, F10, N10 · Milestone: baseline</sub>
 
-- [ ] **M2 · Analysis plan** (3 h) ⛔
+- [ ] **M2 · Analysis plan** (3 h)
 
   Write down **before seeing results** how they will be judged, so nobody picks the test that looks best.
 
@@ -648,7 +648,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 **You hand over:** Zotero library, participant table, expectation table, introduction, discussion.  
 **You present:** the background, interpretation and limitations.
 
-- [ ] **N1 · Zotero library and verification rule** (2 h) ⛔
+- [ ] **N1 · Zotero library and verification rule** (2 h)
 
   Set up where all references live. The course checks that references are real and say what you claim.
 
