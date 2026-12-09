@@ -70,3 +70,77 @@ The generator uses a fixed random seed of 42.
 All generated values are artificial. Metrics are not
 calculated from the predictions. These files are intended
 only for software development and testing.
+
+
+
+## Dataset preparation (D2)
+
+### Dataset source
+
+Auditory evoked potential EEG-Biometric dataset, version 1.0.0.
+
+https://physionet.org/content/auditory-eeg/1.0.0/
+
+### Download, verify and convert
+
+From the project root, execute:
+
+```bash
+python -m src.data.download
+```
+
+The downloader verifies the original CSV files using the
+official SHA-256 checksum manifest, downloads missing files
+and converts the 240 segmented EEG recordings to Parquet
+using Snappy compression.
+
+### Data directories
+
+- data/raw/: Original PhysioNet files
+- data/parquet/: Converted EEG recordings
+- data/stub/: Synthetic development data from D1
+
+### Load a recording
+
+```python
+from src.data.loader import load_signal
+
+signal = load_signal(
+    "data/parquet/Segmented_Data/s01_ex05.parquet"
+)
+
+print(signal.shape)
+```
+
+The loader returns a NumPy array with shape (4, n_samples).
+
+Channel order: T7, F8, Cz, P4.
+Sampling frequency: 200 Hz.
+
+### Automated validation
+
+```bash
+python -m pytest tests/test_loader.py -v
+```
+
+Validation results:
+
+- 240 EEG recordings
+- 20 participants
+- 12 recordings per participant
+- 241 original CSV files verified
+- 240 Parquet recordings generated
+- All 9 automated tests passed
+
+### Storage efficiency
+
+Measured directory disk usage:
+
+- Original CSV: approximately 449 MiB
+- Parquet: approximately 158 MiB
+- Storage reduction: approximately 64.81%
+
+Automated tests confirmed numerical equivalence between
+the original CSV and converted Parquet recordings.
+
+No signal preprocessing is applied during D2.
