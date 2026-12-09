@@ -1,9 +1,21 @@
+
+# Python environment and caches
 .venv/
 __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
+
+# macOS system files
+.DS_Store
+
+# Original, converted and synthetic datasets
 /data/
-# course material: do not publish
+
+# Generated preprocessing diagnostics and figures
+/results/diagnostics/
+/results/figures/preprocessing/
+
+# Course material: do not publish
 docs/*.pdf
 docs/slides/
 prompts/

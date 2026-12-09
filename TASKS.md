@@ -102,7 +102,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: S0 · Waiting on you: D5, E4, F7 · Milestone: baseline</sub>
 
-- [ ] **D3 · Resample, notch, band-pass, detrend** (3 h)
+- [x] **D3 · Resample, notch, band-pass, detrend** (3 h)
 
   Clean the signal: remove the large constant offset, slow drift and the 50 Hz mains hum, and keep the frequencies of brain activity.
 

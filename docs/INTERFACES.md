@@ -329,7 +329,9 @@ preprocess:
   max_duration_s: 120
   target_fs: 200
   notch_hz: 50
+  notch_q: 30
   bandpass_hz: [1, 45]
+  filter_order: 4
   emd: {enabled: false, drop_imfs: [0]}
 window: {length_s: 4.0, overlap: 0.5}
 features:
@@ -341,8 +343,29 @@ permutation: {n: 500}
 
 Run with: `python run.py <download|features|experiments|figures|all> --config configs/default.yaml`
 
+
+### D3 preprocessing implementation details
+
+- Linear detrending is applied independently to each EEG channel.
+- The 50 Hz notch filter uses a quality factor of 30.
+- The 1–45 Hz Butterworth bandpass filter uses prototype order 4.
+- Both filters use zero-phase forward-backward SOS filtering.
+- Resampling is performed only when the original sampling
+  frequency differs from the target sampling frequency.
+- Recording truncation and windowing are handled in D4.
+- Resting-state feature normalization is handled in D6.
+- Optional EMD preprocessing is handled in D7.
+
+The interface `preprocess(signal, fs, config)` remains unchanged.
+
+The notch quality factor and Butterworth prototype order
+are additional engineering choices introduced during D3,
+subject to team review.
+
+
+
 ## Change log
 
 | What changed | Who | Team told? |
 |---|---|---|
-| | | |
+| 2026-12-09 — D3: Added notch_q=30 and Butterworth filter_order=4. Documented linear detrending and zero-phase SOS filtering. No function interface changes. | Giannis (CS-1) | Yes |
