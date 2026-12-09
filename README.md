@@ -257,7 +257,7 @@ forward-backward filtering to avoid phase distortion.
 | Butterworth prototype order | 4 |
 | Filtering method | Zero-phase forward-backward SOS |
 | Amplitude normalization | Not applied |
-| Recording truncation | Deferred to D4 |
+| Recording truncation | Applied separately in D4 |
 | EMD | Disabled by default |
 
 The Butterworth bandpass has an eighth-order single-pass
@@ -455,11 +455,14 @@ two inspected recordings.
 
 ### Reusable diagnostic scripts
 
+
 | Script | Purpose |
 |---|---|
 | `scripts/inspect_dataset.py` | Dataset inventory and raw signal statistics |
 | `scripts/validate_preprocessing.py` | Numerical and full dataset validation |
 | `scripts/visualize_preprocessing.py` | Time-domain and frequency-domain figures |
+| `scripts/validate_windowing.py` | Duration truncation and windowing validation |
+| `scripts/visualize_windowing.py` | Windowing methodology and dataset distribution figures |
 
 All scripts reuse the existing data loader and
 preprocessing implementation without duplicating
@@ -510,7 +513,464 @@ The two selected recordings are illustrative examples
 and do not establish differences between auditory
 stimulation methods.
 
-Recording truncation and windowing are deferred to D4.
+
+Recording truncation and windowing are implemented separately
+in D4, after the preprocessing stage.
 Systematic signal quality assessment is deferred to D5.
 Resting-state feature normalization is deferred to D6.
 Optional EMD preprocessing is deferred to D7.
+
+
+## EEG windowing and duration cap (D4)
+
+### Objective
+
+Transform continuous preprocessed EEG recordings into
+fixed-length overlapping windows suitable for subsequent
+feature extraction and machine-learning classification.
+
+Recording duration is standardized using a configurable
+maximum duration, while shorter recordings are preserved.
+
+### Implementation
+
+The windowing implementation is located in:
+
+`src/preprocess/windowing.py`
+
+Available functions:
+
+| Function | Responsibility |
+|---|---|
+| `truncate_signal()` | Limit the recording to a configured maximum duration |
+| `sliding_windows()` | Generate complete overlapping EEG windows |
+| `window_recording()` | Apply the duration cap and windowing configuration |
+
+The implementation preserves the original channel order:
+
+T7, F8, Cz, P4.
+
+Windowing does not apply additional filtering,
+normalization or amplitude transformations.
+
+### Windowing parameters
+
+All settings are defined in `configs/default.yaml`.
+
+| Parameter | Default value |
+|---|---:|
+| Sampling frequency | 200 Hz |
+| Maximum recording duration | 120 seconds |
+| Maximum retained samples per channel | 24,000 |
+| Window duration | 4 seconds |
+| Window overlap | 50% |
+| Window stride | 2 seconds |
+| Samples per window per channel | 800 |
+| Shared samples between adjacent windows | 400 |
+| Complete windows per 120-second recording | 59 |
+
+Relevant configuration:
+
+```yaml
+preprocess:
+  max_duration_s: 120
+
+window:
+  length_s: 4.0
+  overlap: 0.5
+```
+
+These are existing configuration parameters.
+No changes to the configuration schema are required.
+
+### Processing methodology
+
+The signal preparation sequence is:
+
+1. Load the original EEG recording.
+2. Apply D3 preprocessing.
+3. Apply the configured maximum duration.
+4. Generate complete overlapping windows.
+5. Pass each window to the feature extraction stage.
+
+The duration cap retains the beginning of each recording.
+
+Recordings shorter than the maximum duration are preserved.
+Incomplete final windows are discarded without zero-padding.
+
+
+When the retained signal passes input validation but contains
+fewer samples than one complete window, sliding_windows()
+returns an empty array with shape:
+
+`(0, 4, samples_per_window)`
+
+Invalid signals or settings raise a ValueError.
+
+
+The input signal is not modified.
+
+### Mathematical formulation
+
+Let:
+
+- fs: sampling frequency in Hz.
+- N: number of retained time samples.
+- L: window length in samples.
+- O: fractional overlap.
+- H: window stride in samples.
+- W: number of complete windows.
+
+The window length is calculated as:
+
+```text
+L = round(length_s × fs)
+```
+
+The window stride is calculated as:
+
+```text
+H = round(L × (1 - O))
+```
+
+The number of complete windows is:
+
+```text
+W = max(0, floor((N - L) / H) + 1)
+```
+
+For the default configuration:
+
+```text
+N = 120 × 200 = 24000
+L = 4 × 200 = 800
+H = 800 × (1 - 0.5) = 400
+
+W = floor((24000 - 800) / 400) + 1
+  = 59
+```
+
+The resulting NumPy array has shape:
+
+```text
+(59, 4, 800)
+```
+
+The dimensions represent:
+
+```text
+(number_of_windows, number_of_channels, samples_per_window)
+```
+
+### Usage example
+
+```python
+import yaml
+
+from src.data.loader import load_signal
+from src.preprocess.pipeline import preprocess
+from src.preprocess.windowing import window_recording
+
+with open("configs/default.yaml") as file:
+    config = yaml.safe_load(file)
+
+raw = load_signal(
+    "data/parquet/Segmented_Data/s01_ex05.parquet"
+)
+
+cleaned, fs = preprocess(raw, 200, config)
+
+windows = window_recording(cleaned, fs, config)
+
+print(windows.shape)
+```
+
+Expected output:
+
+```text
+(59, 4, 800)
+```
+
+### Alternative experimental configurations
+
+Window duration and overlap can be modified through the
+configuration without changing the source code.
+
+| Window duration | Overlap | Windows per 120 s | Samples per window |
+|---:|---:|---:|---:|
+| 2 s | 0% | 60 | 400 |
+| 2 s | 50% | 119 | 400 |
+| 4 s | 0% | 30 | 800 |
+| 4 s | 50% | 59 | 800 |
+| 8 s | 0% | 15 | 1,600 |
+| 8 s | 50% | 29 | 1,600 |
+
+All six configurations have been verified through
+automated unit tests.
+
+These settings support the subsequent window-length
+and overlap ablation experiments.
+
+### Automated testing
+
+Run the D4 unit tests:
+
+```bash
+python -m pytest tests/test_windowing.py -v
+```
+
+Run the complete project regression suite:
+
+```bash
+python -m pytest -v
+```
+
+Verified results:
+
+| Test component | Passed |
+|---|---:|
+| D2 dataset loader | 9/9 |
+| D3 preprocessing | 15/15 |
+| D4 windowing | 39/39 |
+| E1 nested cross-validation | 11/11 |
+| Total | 74/74 |
+
+The 39 D4 tests verify duration truncation, window
+dimensions, sample-level overlap, channel preservation,
+boundary conditions, invalid settings, input preservation
+and configuration integration.
+
+The D4 tests do not require the downloaded EEG dataset
+and can be executed automatically through GitHub Actions.
+
+The complete local regression suite produced two expected
+warnings from intentionally invalid KFold splitting
+strategies used in the E1 leakage detection tests.
+
+### Full dataset validation
+
+Validate the complete D2–D4 processing sequence:
+
+```bash
+python -m scripts.validate_windowing
+```
+
+The script processes all 240 real EEG recordings
+individually and verifies:
+
+- Correct duration truncation.
+- Expected window dimensions.
+- Expected number of complete windows.
+- Exact sample-level window contents.
+- Preservation of channel order.
+- Absence of NaN and infinite values.
+
+Validation results are saved locally to:
+
+`results/diagnostics/windowing_validation.csv`
+
+### Real EEG validation results
+
+| Metric | Result |
+|---|---:|
+| Participants | 20 |
+| Total recordings | 240 |
+| Successfully validated recordings | 240 |
+| Failed recordings | 0 |
+| Complete EEG windows | 14,134 |
+| Duration-capped recordings | 3 |
+| Discarded time samples due to cap | 40,368 |
+| Unused tail samples | 631 |
+| Recordings without complete windows | 0 |
+| NaN values | 0 |
+| Infinite values | 0 |
+
+All observed window counts matched the mathematical
+predictions.
+
+The resulting windows contain 45,228,800 EEG values,
+including repeated samples due to window overlap.
+
+### Non-standard recording durations
+
+Six recordings differ from the standard duration
+of 120 seconds.
+
+| Recording | Original duration (s) | Retained duration (s) | Complete windows |
+|---|---:|---:|---:|
+| s03_ex06 | 119.520 | 119.520 | 58 |
+| s03_ex07 | 220.820 | 120.000 | 59 |
+| s05_ex05 | 200.570 | 120.000 | 59 |
+| s17_ex10 | 140.450 | 120.000 | 59 |
+| s19_ex01_s03 | 116.780 | 116.780 | 57 |
+| s20_ex01_s03 | 74.855 | 74.855 | 36 |
+
+The duration cap removes 40,368 time samples per channel,
+equivalent to 201.840 seconds of recording time.
+
+Incomplete final windows leave 631 unused time samples
+per channel, equivalent to 3.155 seconds.
+
+No complete recordings are excluded during D4.
+
+### Window-count distribution
+
+| Complete windows per recording | Number of recordings |
+|---:|---:|
+| 36 | 1 |
+| 57 | 1 |
+| 58 | 1 |
+| 59 | 237 |
+| Total | 240 |
+
+A total of 98.75% of recordings produce exactly 59 windows.
+
+The theoretical maximum is 14,160 windows if all 240
+recordings have a duration of at least 120 seconds.
+
+The observed total of 14,134 windows corresponds to
+99.82% of that theoretical maximum.
+
+### Windows by experiment
+
+| Experiment | Condition | Complete windows |
+|---|---|---:|
+| EX01 | Rest, eyes open | 3,515 |
+| EX02 | Rest, eyes closed | 3,540 |
+| EX05 | Native, in-ear | 1,180 |
+| EX06 | Non-native, in-ear | 1,179 |
+| EX07 | Neutral, in-ear | 1,180 |
+| EX08 | Native, bone conduction | 1,180 |
+| EX09 | Non-native, bone conduction | 1,180 |
+| EX10 | Neutral, bone conduction | 1,180 |
+| Total | | 14,134 |
+
+The dataset contains:
+
+- 7,055 resting-state windows.
+- 7,079 auditory stimulation windows.
+
+The resting-state windows are relevant to the subsequent
+resting-state normalization stage.
+
+### Initial classification class distributions
+
+Problem A: In-ear versus bone conduction.
+
+| Class | Windows |
+|---|---:|
+| In-ear | 3,539 |
+| Bone conduction | 3,540 |
+| Total | 7,079 |
+
+Problem B: In-ear music classification.
+
+| Class | Windows |
+|---|---:|
+| Native | 1,180 |
+| Non-native | 1,179 |
+| Neutral | 1,180 |
+| Total | 3,539 |
+
+Problem C: Bone-conduction music classification.
+
+| Class | Windows |
+|---|---:|
+| Native | 1,180 |
+| Non-native | 1,180 |
+| Neutral | 1,180 |
+| Total | 3,540 |
+
+The initial auditory window distributions are almost
+perfectly balanced across classification classes.
+
+Class distributions must be reassessed if subsequent
+processing introduces recording or window exclusions.
+
+### Scientific visualizations
+
+Generate, save and display D4 figures:
+
+```bash
+python -m scripts.visualize_windowing
+```
+
+Generate figures without opening interactive windows:
+
+```bash
+python -m scripts.visualize_windowing --no-show
+```
+
+Select a different recording and window:
+
+```bash
+python -m scripts.visualize_windowing --recording s10_ex08 --window-index 10
+```
+
+The default execution generates five figures:
+
+| Figure | Purpose |
+|---|---|
+| `s03_ex07_duration_cap.png` | Duration truncation across four EEG channels |
+| `s01_ex05_sliding_windows.png` | Illustration of overlapping EEG windows |
+| `s01_ex05_window_00.png` | Individual four-channel EEG window |
+| `window_count_distribution.png` | Distribution of windows per recording |
+| `windows_by_experiment.png` | Window counts per experimental condition |
+
+Figures are saved as PNG files at 300 DPI in:
+
+`results/figures/windowing/`
+
+The first three figures use actual preprocessed EEG
+recordings. The remaining two summarize the full dataset.
+
+Dataset-level figures require the generated validation CSV.
+
+Rerun the validation script whenever the windowing
+configuration changes.
+
+### Generated outputs
+
+Diagnostic statistics are stored in:
+
+`results/diagnostics/windowing_validation.csv`
+
+Scientific figures are stored in:
+
+`results/figures/windowing/`
+
+Generated CSV files and figures are excluded from Git
+and can be reproduced using the provided scripts.
+
+The original EEG recordings are never overwritten.
+
+### Limitations
+
+Windowing is performed after D3 preprocessing.
+
+Because forward-backward filtering is applied to the
+complete recording before duration truncation, samples
+beyond the duration cap can influence retained filtered
+samples.
+
+Incomplete final windows are discarded rather than padded.
+
+Overlapping windows share EEG samples and are therefore
+statistically dependent.
+
+The 14,134 windows originate from 20 participants and
+240 recordings. They must not be interpreted as
+14,134 independent observations.
+
+Subject-wise cross-validation is necessary to prevent
+windows belonging to the same participant from appearing
+in both training and testing sets.
+
+Successful numerical validation does not establish
+that every EEG window is artifact-free.
+
+The subsequent D5 stage investigates signal quality.
+
+The selected visualization recordings are illustrative
+examples and do not establish dataset-wide physiological
+conclusions.

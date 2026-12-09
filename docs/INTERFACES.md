@@ -235,6 +235,24 @@ sliding_windows(signal, fs, length_s, overlap)  -> array (n_windows, 4, samples_
 
 Example: 120 s at 200 Hz, 4 s windows, 50% overlap → shape `(59, 4, 800)`.
 
+
+For the complete duration-cap and windowing stage, use:
+
+```python
+from src.preprocess.windowing import window_recording
+
+windows = window_recording(cleaned, fs, config)
+```
+
+This helper applies the configured duration cap before
+generating overlapping windows.
+
+Calling `sliding_windows()` directly does not apply the
+duration cap.
+
+See the D4 windowing implementation details below.
+
+
 ## B3 · Feature table — written by BME
 
 File: `data/processed/features_<settings>.parquet`, e.g. `features_w4_o50_emdoff.parquet`. One row per window.
@@ -364,8 +382,146 @@ subject to team review.
 
 
 
+### D4 windowing implementation details
+
+The duration cap and sliding-window implementation are located
+in `src/preprocess/windowing.py`.
+
+Available functions:
+
+```python
+truncate_signal(signal, fs, max_duration_s)
+    -> array (4, n_retained_samples)
+
+sliding_windows(signal, fs, length_s, overlap)
+    -> array (n_windows, 4, samples_per_window)
+
+window_recording(signal, fs, config)
+    -> array (n_windows, 4, samples_per_window)
+```
+
+#### Implementation behaviour
+
+- The existing B2 `sliding_windows()` interface is unchanged.
+- The channel order remains T7, F8, Cz, P4.
+- The duration cap retains the beginning of each recording.
+- Shorter recordings are preserved without padding.
+- Maximum retained duration is converted to samples using floor.
+- Window lengths and strides are rounded to whole samples.
+- Overlap is specified as a fraction in the interval [0, 1).
+- Only complete windows are returned.
+- Windows are indexed sequentially starting from zero.
+- The input EEG signal is not modified.
+- The duration cap is applied after D3 preprocessing.
+- No additional filtering or normalization is performed
+  during windowing.
+- Valid retained signals shorter than one complete window
+  return an empty array with shape
+  `(0, 4, samples_per_window)`.
+- Input signals must satisfy the existing signal validation
+  requirements, including at least two time samples.
+
+#### Configuration integration
+
+The `window_recording()` function reads the following
+configuration values:
+
+- `config["preprocess"]["max_duration_s"]`
+- `config["window"]["length_s"]`
+- `config["window"]["overlap"]`
+
+The sampling frequency is supplied by the preceding
+`preprocess()` function.
+
+No changes to the existing B7 configuration schema
+are required.
+
+Default configuration:
+
+| Parameter | Value |
+|---|---:|
+| Sampling frequency | 200 Hz |
+| Maximum recording duration | 120 seconds |
+| Window duration | 4 seconds |
+| Window overlap | 50% |
+| Window stride | 400 samples |
+| Samples per window | 800 |
+| Windows per standard recording | 59 |
+
+A standard 120-second recording produces an output array
+with shape `(59, 4, 800)`.
+
+#### Integration with downstream modules
+
+The recommended processing sequence is:
+
+```python
+from src.data.loader import load_signal
+from src.preprocess.pipeline import preprocess
+from src.preprocess.windowing import window_recording
+
+raw = load_signal(recording_path)
+
+cleaned, fs = preprocess(raw, 200, config)
+
+windows = window_recording(cleaned, fs, config)
+```
+
+Downstream modules should use `window_recording()` when
+both the duration cap and windowing are required.
+
+Calling `sliding_windows()` directly does not apply
+the configured duration cap.
+
+Each individual window has shape
+`(4, samples_per_window)`.
+
+Feature extraction must preserve the metadata columns
+defined in B3, including the subject, experiment,
+condition, session and zero-based window identifier.
+
+#### Validation results
+
+- 39/39 D4 unit tests passed.
+- 74/74 combined local regression tests passed.
+- All 240 real EEG recordings successfully validated.
+- 14,134 complete EEG windows generated.
+- Three recordings truncated to 120 seconds.
+- No recordings excluded.
+- Zero NaN values.
+- Zero infinite values.
+
+All six combinations of window duration (2, 4 and 8 seconds)
+and overlap (0% and 50%) have been verified through
+automated unit tests.
+
+#### Scientific considerations
+
+The complete recording is preprocessed before applying
+the duration cap. Consequently, forward-backward filtering
+allows samples beyond the duration cap to influence
+retained filtered samples.
+
+Overlapping windows share EEG samples and are therefore
+statistically dependent.
+
+Subject-wise cross-validation must prevent windows from
+the same participant from appearing in both training
+and testing sets.
+
+Successful numerical validation does not establish
+that the EEG windows are artifact-free.
+
+Further implementation details, reproducible commands,
+dataset statistics and scientific visualization instructions
+are documented in `README.md`.
+
+
+
+
 ## Change log
 
 | What changed | Who | Team told? |
 |---|---|---|
 | 2026-12-09 — D3: Added notch_q=30 and Butterworth filter_order=4. Documented linear detrending and zero-phase SOS filtering. No function interface changes. | Giannis (CS-1) | Yes |
+| 2026-12-10 — D4: Implemented configurable duration truncation and sliding-window segmentation. Added truncate_signal() and window_recording() supporting functions. Existing B2 interface and B7 configuration schema unchanged. Validated all 240 recordings and generated 14,134 complete EEG windows. | Giannis (CS-1) | Yes |

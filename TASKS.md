@@ -114,7 +114,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: S0 · Waiting on you: D5, D7, E4, F7 · Milestone: baseline</sub>
 
-- [ ] **D4 · Windowing and duration cap** (2 h)
+- [x] **D4 · Windowing and duration cap** (2 h)
 
   Cut each recording into short overlapping pieces (windows). The classifiers learn from these pieces.
 
