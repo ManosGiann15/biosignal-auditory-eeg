@@ -1,0 +1,22 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # The deselected tests need the downloaded dataset, which is not in the repo.
+      # Run them locally.
+      - run: >
+          python -m pytest
+          --deselect tests/test_loader.py::test_recording_inventory
+          --deselect tests/test_loader.py::test_original_checksums
+          --deselect tests/test_loader.py::test_signal_shapes
+          --deselect tests/test_loader.py::test_csv_parquet_equality
