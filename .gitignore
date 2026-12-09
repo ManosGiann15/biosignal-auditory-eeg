@@ -6,3 +6,4 @@ __pycache__/
 # course material: do not publish
 docs/*.pdf
 docs/slides/
+prompts/
