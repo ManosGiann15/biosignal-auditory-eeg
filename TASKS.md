@@ -223,7 +223,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 **You hand over:** cross-validation, models, scores, shuffle tests, leakage test.  
 **You present:** how the models were tested and how well they did.
 
-- [ ] **E1 · Subject-wise nested CV and leakage test** (3 h)
+- [x] **E1 · Subject-wise nested CV and leakage test** (3 h)
 
   Build the testing method. The model must always be tested on **people it has never seen**, otherwise it just recognises the person and the scores are fake.
 
@@ -235,7 +235,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-2 · Wait for: D1 · Waiting on you: E3 · Milestone: baseline</sub>
 
-- [ ] **E2 · Metrics and majority vote** (2 h)
+- [x] **E2 · Metrics and majority vote** (2 h)
 
   Turn predictions into the scores the assignment asks for.
 
@@ -247,7 +247,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-2 · Wait for: S0 · Waiting on you: E3 · Milestone: baseline</sub>
 
-- [ ] **E3 · Pipeline, logistic regression, experiment runner** (3 h) ⛔
+- [x] **E3 · Pipeline, logistic regression, experiment runner** (3 h) ⛔
 
   Build the first complete model and the code that runs one experiment and saves the results.
 

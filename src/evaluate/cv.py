@@ -14,7 +14,7 @@ def check_subject_split(groups, train_idx, test_idx):
     if overlap:
         raise ValueError(
             f"Train and test indices overlap in terms of subjects: {overlap}"
-        )
+        ) # silent if passed
     return
 
 def run_nested_cv(X, y, groups, pipeline, param_grid, config, outer=None, inner=None):
