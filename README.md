@@ -1,3 +1,4 @@
+
 # Brain activity under auditory stimulation
 
 NTUA MasterTEAM, "Biosignal Acquisition and Processing", Assignment #4.
@@ -513,7 +514,6 @@ The two selected recordings are illustrative examples
 and do not establish differences between auditory
 stimulation methods.
 
-
 Recording truncation and windowing are implemented separately
 in D4, after the preprocessing stage.
 Systematic signal quality assessment is deferred to D5.
@@ -558,7 +558,7 @@ normalization or amplitude transformations.
 All settings are defined in `configs/default.yaml`.
 
 | Parameter | Default value |
-|---|---:|
+|---|---|
 | Sampling frequency | 200 Hz |
 | Maximum recording duration | 120 seconds |
 | Maximum retained samples per channel | 24,000 |
@@ -596,8 +596,8 @@ The signal preparation sequence is:
 The duration cap retains the beginning of each recording.
 
 Recordings shorter than the maximum duration are preserved.
-Incomplete final windows are discarded without zero-padding.
 
+Incomplete final windows are discarded without zero-padding.
 
 When the retained signal passes input validation but contains
 fewer samples than one complete window, sliding_windows()
@@ -606,7 +606,6 @@ returns an empty array with shape:
 `(0, 4, samples_per_window)`
 
 Invalid signals or settings raise a ValueError.
-
 
 The input signal is not modified.
 
@@ -974,3 +973,1333 @@ The subsequent D5 stage investigates signal quality.
 The selected visualization recordings are illustrative
 examples and do not establish dataset-wide physiological
 conclusions.
+
+---
+
+## EEG signal quality and Filtered_Data sanity check (D5)
+
+### Objective
+
+D5 evaluates the quality and amplitude variability of the EEG dataset
+and compares the project's preprocessing pipeline against the filtered
+recordings provided by the original dataset authors.
+
+The main objectives are to:
+
+- Verify recording lengths across the complete dataset.
+- Calculate per-channel standard deviation before and after preprocessing.
+- Identify unusually high or low amplitude variability.
+- Investigate representative unusual recordings.
+- Compare spectral characteristics against the authors' Filtered_Data.
+- Document signal-quality limitations relevant to feature extraction
+  and classification.
+
+D5 is an independent diagnostic stage. It does not modify the production
+preprocessing pipeline or automatically exclude recordings, channels,
+or windows.
+
+### Implementation
+
+The D5 implementation consists of four Python files.
+
+| File | Responsibility |
+|---|---|
+| `scripts/assess_signal_quality.py` | Dataset-wide descriptive statistics and exploratory SD outlier detection |
+| `scripts/compare_filtered_data.py` | Matched spectral comparison against the authors' filtered recordings |
+| `scripts/visualize_signal_quality.py` | Dataset-wide scientific visualizations |
+| `tests/test_signal_quality.py` | Automated mathematical and input-validation tests |
+
+The implementation reuses the existing D2 data loader and D3
+preprocessing pipeline.
+
+No additional Python dependencies are required.
+
+### Processing workflow
+
+```text
+Segmented_Data
+       |
+       v
+D2 EEG loader
+       |
+       +-------------------------------+
+       |                               |
+       v                               v
+Original signal                  D3 preprocessing
+       |                               |
+       v                               v
+Raw channel statistics          Cleaned channel statistics
+       |                               |
+       +---------------+---------------+
+                       |
+                       v
+             Signal quality assessment
+                       |
+                       v
+             Exploratory IQR flags
+                       |
+                       v
+            Diagnostic CSV tables
+```
+
+The reference spectral comparison follows a separate workflow.
+
+```text
+Segmented_Data                 Filtered_Data
+       |                             |
+       v                             |
+D3 preprocessing                     |
+       |                             |
+       v                             v
+Our cleaned EEG              Authors' filtered EEG
+       |                             |
+       +-------------+---------------+
+                     |
+                     v
+            Matched Welch PSD
+                     |
+                     v
+           Spectral band powers
+                     |
+                     v
+          Relative power in dB
+```
+
+The original segmented EEG spectrum is also included in every spectral
+comparison figure.
+
+### Dataset coverage
+
+The complete segmented EEG dataset was assessed.
+
+| Property | Value |
+|---|---:|
+| Participants | 20 |
+| Recordings | 240 |
+| EEG channels | 4 |
+| Recording-channel combinations | 960 |
+| Original sampling frequency | 200 Hz |
+| Nominal recording duration | 120 seconds |
+
+The standardized channel order is:
+
+```python
+CHANNELS = ["T7", "F8", "Cz", "P4"]
+```
+
+The quality assessment uses the full recording duration before and
+after D3 preprocessing.
+
+The D4 duration cap is deliberately not applied during this diagnostic
+analysis, because the objective is to investigate the complete
+available recordings.
+
+### Signal quality statistics
+
+For every recording and channel, the following descriptive statistics
+are calculated before and after preprocessing:
+
+- Mean amplitude.
+- Population standard deviation.
+- Minimum amplitude.
+- Maximum amplitude.
+- Peak-to-peak amplitude.
+- Exact flat-channel indicator.
+
+The population standard deviation is defined as:
+
+$$
+\sigma =
+\sqrt{\frac{1}{N}\sum_{i=1}^{N}(x_i-\mu)^2}
+$$
+
+where:
+
+- $N$ is the number of samples.
+- $x_i$ is the amplitude of an individual EEG sample.
+- $\mu$ is the mean amplitude.
+- $\sigma$ is the population standard deviation.
+
+The implementation uses `numpy.std(..., ddof=0)`.
+
+Peak-to-peak amplitude is defined as:
+
+$$
+A_{pp}=\max(x)-\min(x)
+$$
+
+A channel is classified as exactly flat when its peak-to-peak amplitude
+equals zero.
+
+This criterion detects completely constant signals but does not detect
+all possible signal-quality problems, including intermittent flat
+segments or weak electrode contact.
+
+### Exploratory SD outlier detection
+
+Unusually high or low standard deviations are identified using the
+interquartile range (IQR).
+
+$$
+IQR=Q_3-Q_1
+$$
+
+The exploratory lower and upper boundaries are:
+
+$$
+L=Q_1-1.5IQR
+$$
+
+$$
+U=Q_3+1.5IQR
+$$
+
+A recording-channel combination receives a low-SD flag when its
+standard deviation is below the lower boundary and a high-SD flag
+when its standard deviation is above the upper boundary.
+
+The boundaries are calculated independently:
+
+- For each EEG channel.
+- For original and preprocessed signals.
+
+These flags are descriptive statistical indicators.
+
+They are not clinical EEG quality thresholds, confirmed artifact
+labels, or automatic exclusion criteria.
+
+### Quality assessment execution
+
+From the repository root, with the Python virtual environment active:
+
+```bash
+python -m scripts.assess_signal_quality
+```
+
+The script:
+
+1. Loads the project configuration.
+2. Locates the segmented EEG dataset.
+3. Prefers the converted Parquet dataset when available.
+4. Loads each recording using the D2 loader.
+5. Calculates original channel statistics.
+6. Applies the D3 preprocessing pipeline.
+7. Calculates preprocessed channel statistics.
+8. Computes channel-specific IQR boundaries.
+9. Identifies exploratory outliers.
+10. Saves diagnostic CSV tables.
+
+The script processes recordings individually instead of loading the
+entire EEG dataset into memory simultaneously.
+
+### Generated quality tables
+
+The following files are generated under `results/diagnostics/`.
+
+| File | Data rows | Description |
+|---|---:|---|
+| `signal_quality_channels.csv` | 960 | Detailed original and cleaned statistics for every recording-channel combination |
+| `signal_quality_recordings.csv` | 240 | Recording-level lengths and per-channel standard deviations |
+| `signal_quality_outliers.csv` | 114 | Recording-channel combinations with at least one exploratory quality flag |
+
+The recording-level table has 16 columns.
+
+| Column | Description |
+|---|---|
+| `recording` | Recording identifier |
+| `subject` | Subject identifier |
+| `experiment` | Experiment identifier |
+| `session` | Session identifier |
+| `raw_samples` | Number of original samples per channel |
+| `raw_duration_s` | Original duration in seconds |
+| `cleaned_samples` | Number of preprocessed samples per channel |
+| `cleaned_duration_s` | Preprocessed duration in seconds |
+| `T7_raw_std` | Original T7 standard deviation |
+| `F8_raw_std` | Original F8 standard deviation |
+| `Cz_raw_std` | Original Cz standard deviation |
+| `P4_raw_std` | Original P4 standard deviation |
+| `T7_cleaned_std` | Preprocessed T7 standard deviation |
+| `F8_cleaned_std` | Preprocessed F8 standard deviation |
+| `Cz_cleaned_std` | Preprocessed Cz standard deviation |
+| `P4_cleaned_std` | Preprocessed P4 standard deviation |
+
+This table directly satisfies the recording-length and per-channel
+standard deviation requirement of D5.
+
+### Dataset-wide quality assessment results
+
+The complete assessment successfully processed all 240 recordings
+and all 960 recording-channel combinations.
+
+| Quality indicator | Result |
+|---|---:|
+| Recordings assessed | 240 |
+| Recording-channel combinations | 960 |
+| Original flat channels | 0 |
+| Preprocessed flat channels | 0 |
+| Original low-SD flags | 0 |
+| Original high-SD flags | 87 |
+| Preprocessed low-SD flags | 0 |
+| Preprocessed high-SD flags | 33 |
+| Unique flagged recording-channel combinations | 114 |
+| Recordings containing at least one flag | 51 |
+| Recordings excluded | 0 |
+
+Repeated execution produced identical reported summary statistics.
+
+### Recording duration distribution
+
+The recording-duration analysis is consistent with the earlier D4
+validation.
+
+| Duration category | Recordings | Percentage |
+|---|---:|---:|
+| Exactly 120 seconds | 234 | 97.50% |
+| Shorter than 120 seconds | 3 | 1.25% |
+| Longer than 120 seconds | 3 | 1.25% |
+| Total | 240 | 100% |
+
+The six non-standard recording durations are:
+
+| Recording | Original duration (s) |
+|---|---:|
+| `s03_ex06` | 119.520 |
+| `s03_ex07` | 220.820 |
+| `s05_ex05` | 200.570 |
+| `s17_ex10` | 140.450 |
+| `s19_ex01_s03` | 116.780 |
+| `s20_ex01_s03` | 74.855 |
+
+These observations support the configurable duration-cap methodology
+implemented during D4.
+
+The D5 duration histogram uses a logarithmic count axis to make the
+rare duration exceptions visible.
+
+The 119.520-second recording falls into the same histogram bin as the
+nominal 120-second recordings. Exact duration counts should therefore
+be obtained from the diagnostic tables rather than the histogram.
+
+### Original channel variability
+
+The following table summarizes the original per-recording channel
+standard deviations, expressed in microvolts.
+
+Each channel contains 240 observations.
+
+| Channel | Mean SD | SD of SD values | Minimum | Q1 | Median | Q3 | Maximum |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| T7 | 18.5522 | 14.1981 | 5.1452 | 9.3918 | 12.6439 | 22.0832 | 79.9294 |
+| F8 | 22.1224 | 17.6601 | 5.4666 | 10.4219 | 15.2201 | 27.8331 | 126.0713 |
+| Cz | 19.5681 | 16.8116 | 5.4112 | 8.7608 | 11.2255 | 25.7923 | 85.4791 |
+| P4 | 19.1174 | 14.1687 | 5.5270 | 9.8129 | 13.1748 | 20.9053 | 74.0859 |
+
+The column `SD of SD values` represents the sample standard deviation
+across the 240 recording-level SD measurements, as reported by
+`pandas.DataFrame.describe()`.
+
+### Preprocessed channel variability
+
+| Channel | Mean SD | SD of SD values | Minimum | Q1 | Median | Q3 | Maximum |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| T7 | 5.3618 | 2.4253 | 3.1774 | 4.2908 | 5.0334 | 5.7408 | 31.8364 |
+| F8 | 6.3877 | 4.5290 | 3.4094 | 4.7046 | 5.3346 | 6.4006 | 40.7244 |
+| Cz | 5.4827 | 2.1071 | 3.0676 | 4.4216 | 5.2280 | 6.0330 | 26.7894 |
+| P4 | 6.1457 | 2.7531 | 2.9257 | 4.3679 | 5.7651 | 7.0832 | 32.4487 |
+
+The mean and median SD values decrease after preprocessing across all
+four channels.
+
+### Reduction in mean channel variability
+
+The percentage reduction in mean channel SD is calculated as:
+
+$$
+R_{\sigma} =
+100\left(
+1-\frac{\overline{\sigma}_{cleaned}}
+{\overline{\sigma}_{raw}}
+\right)
+$$
+
+| Channel | Original mean SD (uV) | Cleaned mean SD (uV) | Reduction |
+|---|---:|---:|---:|
+| T7 | 18.5522 | 5.3618 | 71.10% |
+| F8 | 22.1224 | 6.3877 | 71.13% |
+| Cz | 19.5681 | 5.4827 | 71.98% |
+| P4 | 19.1174 | 6.1457 | 67.85% |
+| Overall | 19.8400 | 5.8445 | 70.54% |
+
+The overall values are equally weighted means of the four channel
+means. Each channel contains the same number of recordings.
+
+These reductions describe changes in signal amplitude variability.
+
+They must not be interpreted as percentages of noise removed.
+Frequency-selective filtering may attenuate both unwanted components
+and genuine physiological activity outside the selected passband.
+
+### Reduction in median channel variability
+
+| Channel | Original median SD (uV) | Cleaned median SD (uV) |
+|---|---:|---:|
+| T7 | 12.6439 | 5.0334 |
+| F8 | 15.2201 | 5.3346 |
+| Cz | 11.2255 | 5.2280 |
+| P4 | 13.1748 | 5.7651 |
+
+The median variability decreases across all four channels.
+
+F8 exhibits the highest extreme cleaned standard deviation,
+while P4 exhibits the highest cleaned median standard deviation.
+
+These are distinct statistical properties.
+
+The distributions are visualized using box plots with a shared
+logarithmic vertical axis.
+
+### Distribution of exploratory quality flags
+
+| Channel | Original high-SD flags | Cleaned high-SD flags |
+|---|---:|---:|
+| T7 | 24 | 7 |
+| F8 | 12 | 15 |
+| Cz | 16 | 7 |
+| P4 | 35 | 4 |
+| Total | 87 | 33 |
+
+The overall number of high-SD flags decreases by 54, corresponding
+to a 62.07% reduction in the number of flags.
+
+The overlap between the original and cleaned flagged populations is:
+
+| Flag status | Recording-channel combinations |
+|---|---:|
+| Original only | 81 |
+| Cleaned only | 27 |
+| Both original and cleaned | 6 |
+| Never flagged | 846 |
+| Total | 960 |
+
+Because the IQR boundaries are recalculated independently after
+preprocessing, these differences do not directly quantify artifact
+removal.
+
+F8 accounts for 15 of the 33 cleaned high-SD flags (45.45%).
+
+Although the mean F8 standard deviation decreases substantially,
+its cleaned variability distribution retains several extreme values.
+
+The increased number of F8 flags does not demonstrate that
+preprocessing degraded the channel.
+
+### Cleaned SD outlier boundaries
+
+The approximate cleaned SD upper boundaries are calculated from
+the reported channel-specific quartiles.
+
+| Channel | Q1 (uV) | Q3 (uV) | Upper IQR boundary (uV) | Maximum cleaned SD (uV) |
+|---|---:|---:|---:|---:|
+| T7 | 4.2908 | 5.7408 | 7.9158 | 31.8364 |
+| F8 | 4.7046 | 6.4006 | 8.9446 | 40.7244 |
+| Cz | 4.4216 | 6.0330 | 8.4501 | 26.7894 |
+| P4 | 4.3679 | 7.0832 | 11.1562 | 32.4487 |
+
+These approximate boundaries are derived from rounded summary
+statistics. The diagnostic CSV contains the boundaries calculated
+from the full-precision values.
+
+### Highest cleaned SD measurements
+
+| Recording | Channel | Original SD (uV) | Cleaned SD (uV) |
+|---|---|---:|---:|
+| `s01_ex05` | F8 | 72.0059 | 40.7244 |
+| `s01_ex06` | F8 | 114.5238 | 38.6628 |
+| `s02_ex07` | P4 | 40.3941 | 32.4487 |
+| `s02_ex07` | T7 | 39.9404 | 31.8364 |
+| `s02_ex07` | F8 | 38.8773 | 30.5746 |
+| `s03_ex02_s01` | F8 | 41.1222 | 29.4138 |
+| `s02_ex07` | Cz | 33.5905 | 26.7894 |
+| `s01_ex09` | F8 | 41.4445 | 25.2445 |
+| `s01_ex08` | F8 | 25.1070 | 20.5574 |
+| `s01_ex08` | T7 | 23.3779 | 19.8983 |
+
+The highest cleaned SD measurements reveal repeated F8
+variability in Subject 01 and elevated multichannel variability
+in `s02_ex07`.
+
+### Lowest cleaned SD measurements
+
+| Recording | Channel | Original SD (uV) | Cleaned SD (uV) |
+|---|---|---:|---:|
+| `s17_ex07` | P4 | 23.4047 | 2.9257 |
+| `s17_ex01_s03` | P4 | 46.3597 | 2.9526 |
+| `s17_ex10` | P4 | 22.2068 | 3.0405 |
+| `s17_ex01_s01` | P4 | 47.0097 | 3.0608 |
+| `s20_ex02_s03` | Cz | 51.8897 | 3.0676 |
+| `s17_ex09` | P4 | 22.3065 | 3.0683 |
+| `s17_ex02_s01` | P4 | 33.8939 | 3.0959 |
+| `s17_ex06` | P4 | 26.0869 | 3.1130 |
+| `s17_ex02_s02` | P4 | 33.1828 | 3.1320 |
+| `s18_ex01_s02` | P4 | 26.1365 | 3.1336 |
+
+Eight of the ten lowest cleaned SD measurements belong to
+the P4 channel of Subject 17.
+
+None of these measurements represents an exactly flat signal.
+
+### Investigation of unusual recordings
+
+Three contrasting recording-quality patterns were selected for
+individual visual investigation.
+
+The existing D3 visualization script was reused:
+
+```bash
+python -m scripts.visualize_preprocessing --recording s01_ex05
+
+python -m scripts.visualize_preprocessing --recording s02_ex07
+
+python -m scripts.visualize_preprocessing --recording s17_ex07
+```
+
+Each execution generates original, preprocessed, before-and-after,
+and PSD comparison figures.
+
+#### Case A: S01_EX05 — F8-dominant transient disturbances
+
+Recording `s01_ex05` corresponds to native music delivered through
+in-ear stimulation.
+
+Its F8 channel exhibits the highest cleaned SD among all 960
+recording-channel combinations.
+
+| Metric | Value |
+|---|---:|
+| Original F8 SD | 72.0059 uV |
+| Cleaned F8 SD | 40.7244 uV |
+| Dataset-wide cleaned F8 median | 5.3346 uV |
+| Cleaned SD relative to median | 7.63x |
+| F8 SD reduction | 43.44% |
+
+Visual inspection reveals several intermittent high-amplitude
+excursions, particularly in F8.
+
+Prominent residual excursions are visible approximately around
+19, 42, 47, 52, 107, and 113 seconds.
+
+Some cleaned F8 excursions approach several hundred microvolts.
+
+The PSD demonstrates attenuation of the original 50 Hz peak and
+progressive suppression of high-frequency components.
+
+Nevertheless, substantial low-frequency spectral power remains
+inside the selected EEG passband.
+
+Possible sources include ocular activity, muscle activity, electrode
+movement, or other transient disturbances.
+
+Their exact physiological or instrumental origin has not been
+established.
+
+#### Case B: S02_EX07 — Synchronized multichannel disturbance
+
+Recording `s02_ex07` corresponds to neutral music delivered through
+in-ear stimulation.
+
+All four channels exhibit unusually high cleaned standard deviations.
+
+| Channel | Original SD (uV) | Cleaned SD (uV) |
+|---|---:|---:|
+| T7 | 39.9404 | 31.8364 |
+| F8 | 38.8773 | 30.5746 |
+| Cz | 33.5905 | 26.7894 |
+| P4 | 40.3941 | 32.4487 |
+
+The dominant disturbance occurs approximately between 53 and
+60 seconds and is visible in both the original and preprocessed
+signals.
+
+Its temporal synchronization across all four channels suggests a
+possible shared source.
+
+Potential explanations include movement, electrode disturbance,
+shared reference effects, or other common interference.
+
+The cause cannot be established from the available signals alone.
+
+With the default D4 window length of 4 seconds and a stride of
+2 seconds, five complete windows intersect the approximate
+53–60-second interval.
+
+The disturbance may therefore influence several overlapping
+classification windows.
+
+The exact affected interval and its contribution to total variance
+have not been measured.
+
+No windows are excluded automatically.
+
+#### Case C: S17_EX07 — Low cleaned P4 variability
+
+Recording `s17_ex07` corresponds to neutral music delivered through
+in-ear stimulation.
+
+Its P4 channel exhibits the lowest cleaned standard deviation among
+all 960 recording-channel combinations.
+
+| Metric | Value |
+|---|---:|
+| Original P4 SD | 23.4047 uV |
+| Cleaned P4 SD | 2.9257 uV |
+| Dataset-wide cleaned P4 median | 5.7651 uV |
+| P4 SD reduction | 87.50% |
+
+Visual inspection shows continuous low-amplitude fluctuations rather
+than an exactly constant signal.
+
+The original PSD contains prominent 50 Hz interference, which is
+strongly attenuated after preprocessing.
+
+Recognizable spectral structure near the alpha frequency range
+remains visible.
+
+Eight of the ten lowest cleaned SD measurements in the complete
+dataset belong to the P4 channel of Subject 17.
+
+This suggests a recurring subject-channel variability pattern.
+
+The observation does not establish defective electrode contact or
+justify automatic channel exclusion.
+
+### Combined interpretation of unusual recordings
+
+| Recording | Principal observation | Interpretation |
+|---|---|---|
+| `s01_ex05` | High cleaned F8 variability | Intermittent channel-dominant disturbances |
+| `s02_ex07` | Elevated variability across all four channels | Possible synchronized multichannel disturbance |
+| `s17_ex07` | Low cleaned P4 variability | Continuous low-amplitude signal after filtering |
+
+The three investigations illustrate that standard deviation alone
+cannot establish whether an EEG signal is suitable for classification.
+
+High standard deviation can arise from residual transient disturbances.
+
+Low standard deviation can arise from naturally lower amplitude
+activity or attenuation of strong interference components.
+
+The residual disturbances may influence amplitude-sensitive,
+spectral, statistical, and connectivity features.
+
+No automatic recording, channel, or window rejection is introduced.
+
+### Filtered_Data reference comparison
+
+The original dataset provides filtered EEG recordings in:
+
+```text
+data/raw/Filtered_Data/
+```
+
+The reference recordings contain the same four EEG channel names
+as the segmented recordings, although their CSV column order differs.
+
+The D2 loader standardizes the channel order before comparison.
+
+For every selected recording, the spectral comparison script
+verifies:
+
+- Availability of both source CSV files.
+- Valid and consecutive sample indices.
+- Exact equality of the original and reference sample-index arrays.
+- Matching signal dimensions.
+- Compatible sampling frequencies.
+- Finite numerical signal values.
+- Identical spectral frequency grids.
+
+The comparison uses full matched recordings without applying the
+D4 duration cap.
+
+### Filtering methodology comparison
+
+The original dataset authors describe their filtering methodology
+in the PhysioNet dataset documentation.
+
+Dataset reference:
+
+https://physionet.org/content/auditory-eeg/1.0.0/
+
+| Parameter | Authors' filtering | Project preprocessing |
+|---|---|---|
+| Bandpass filter | Butterworth | Butterworth |
+| Bandpass order parameter | 1 | 4 |
+| Lower cutoff | 1 Hz | 1 Hz |
+| Upper cutoff | 40 Hz | 45 Hz |
+| Notch frequency | 50 Hz | 50 Hz |
+| Notch quality factor | 30 | 30 |
+| Linear detrending | Not established | Enabled |
+| Forward-backward filtering | Not established | Enabled |
+
+The project uses second-order-section forward-backward filtering.
+
+For the project implementation, a Butterworth bandpass order
+parameter of four produces an eighth-order single-pass bandpass
+transfer function. Forward-backward application further modifies
+the effective magnitude response.
+
+Consequently, identical frequency responses are not expected.
+
+The authors' filtered signals are treated as a comparative
+reference rather than artifact-free ground truth.
+
+### Selected reference recordings
+
+Eight recordings were predefined for spectral comparison, covering
+all eight experiment identifiers and eight different subjects.
+
+| Recording | Experimental condition |
+|---|---|
+| `s01_ex01_s01` | Eyes-open rest |
+| `s02_ex02_s01` | Eyes-closed rest |
+| `s03_ex05` | In-ear native music |
+| `s04_ex06` | In-ear non-native music |
+| `s05_ex07` | In-ear neutral music |
+| `s06_ex08` | Bone-conduction native music |
+| `s07_ex09` | Bone-conduction non-native music |
+| `s08_ex10` | Bone-conduction neutral music |
+
+All eight matched recordings contain 24,000 samples per channel
+and have a duration of 120 seconds.
+
+The selection covers every experimental condition but is not
+intended to represent a statistically exhaustive sample of the
+complete dataset.
+
+### Power spectral density estimation
+
+Power spectral density is estimated using Welch's method with
+identical parameters for the original, project-preprocessed,
+and authors' filtered signals.
+
+| Parameter | Value |
+|---|---|
+| Sampling frequency | 200 Hz |
+| Window function | Hann |
+| Segment length | 4 seconds |
+| Samples per segment | 800 |
+| Segment overlap | 50% |
+| Overlapping samples | 400 |
+| Segment detrending | Constant |
+| Scaling | Density |
+| Frequency resolution | 0.25 Hz |
+| Frequency range | 0-100 Hz |
+| Frequency bins | 401 |
+
+The frequency-bin spacing is calculated as:
+
+$$
+\Delta f=\frac{f_s}{N_{segment}}
+=\frac{200}{800}=0.25\text{ Hz}
+$$
+
+PSD is expressed in squared microvolts per hertz.
+
+For a frequency band, integrated spectral power is calculated
+using trapezoidal numerical integration:
+
+$$
+P_{band}=\int_{f_{low}}^{f_{high}}PSD(f)\,df
+$$
+
+### Spectral frequency bands
+
+| Band | Frequency range (Hz) |
+|---|---|
+| Delta | 1-4 |
+| Theta | 4-8 |
+| Alpha | 8-13 |
+| Beta | 13-30 |
+| Gamma | 30-45 |
+| Common nominal passband | 1-40 |
+| Upper passband | 40-45 |
+| Mains region | 49-51 |
+
+The bands are integrated independently.
+
+The diagnostic band definitions overlap in some regions and
+should not be summed as eight mutually exclusive components.
+
+### Relative spectral power
+
+The relative spectral power difference between two signals is
+expressed in decibels:
+
+$$
+\Delta P_{dB}
+=10\log_{10}
+\left(\frac{P_{ours}}{P_{authors}}\right)
+$$
+
+Interpretation:
+
+- Positive values indicate greater power in the project signal.
+- Negative values indicate lower power in the project signal.
+- Zero indicates equal integrated spectral power.
+
+The corresponding linear power ratio is:
+
+$$
+R=10^{\Delta P_{dB}/10}
+$$
+
+The percentage difference is:
+
+$$
+\Delta P_{\%}=100(R-1)
+$$
+
+Ratios involving zero spectral power are represented as undefined
+values rather than being silently replaced with artificial
+finite numbers.
+
+### Spectral comparison execution
+
+From the repository root:
+
+```bash
+python -m scripts.compare_filtered_data
+```
+
+To display the figures interactively:
+
+```bash
+python -m scripts.compare_filtered_data --show
+```
+
+Specific recordings can also be selected:
+
+```bash
+python -m scripts.compare_filtered_data \
+    --recordings s01_ex01_s01 s02_ex02_s01
+```
+
+A custom selection can contain fewer than six recordings for
+diagnostic purposes. The official D5 comparison uses eight.
+
+A custom recording selection overwrites the spectral comparison
+CSV. Rerun the default comparison before regenerating the official
+dataset-wide summary figures.
+
+### Reference comparison results
+
+| Verification | Result |
+|---|---:|
+| Matched recordings | 8 |
+| Channels per recording | 4 |
+| Recording-channel comparisons | 32 |
+| Frequency bands | 8 |
+| Quantitative comparison rows | 256 |
+| Undefined cleaned/reference power ratios | 0 |
+| Sample-index mismatches | 0 |
+| Individual PSD figures | 8 |
+
+The quantitative results are saved to:
+
+```text
+results/diagnostics/filtered_data_comparison.csv
+```
+
+The CSV contains 256 data rows and 15 columns.
+
+### Spectral comparison CSV schema
+
+| Column | Description |
+|---|---|
+| `recording` | Recording identifier |
+| `channel` | EEG channel |
+| `samples` | Number of matched samples |
+| `duration_s` | Recording duration |
+| `sampling_frequency` | Sampling frequency in Hz |
+| `sample_indices_match` | Sample-alignment verification |
+| `band` | Diagnostic frequency band |
+| `low_hz` | Lower band frequency |
+| `high_hz` | Upper band frequency |
+| `raw_power` | Integrated original spectral power |
+| `cleaned_power` | Integrated project-preprocessed spectral power |
+| `authors_power` | Integrated reference spectral power |
+| `cleaned_vs_raw_db` | Project-preprocessed power relative to original power |
+| `authors_vs_raw_db` | Reference power relative to original power |
+| `cleaned_vs_authors_db` | Project-preprocessed power relative to reference power |
+
+### Quantitative spectral differences
+
+The following values represent the project's integrated spectral
+power relative to the authors' filtered signals.
+
+Each frequency band contains 32 recording-channel measurements.
+
+| Frequency band | Median (dB) | Minimum (dB) | Maximum (dB) |
+|---|---:|---:|---:|
+| Delta | +1.444 | +1.092 | +1.647 |
+| Theta | +0.054 | +0.038 | +0.080 |
+| Alpha | +0.153 | +0.104 | +0.200 |
+| Beta | +1.371 | +1.155 | +1.640 |
+| Gamma | +3.744 | +3.669 | +3.770 |
+| Common passband | +0.777 | +0.332 | +1.419 |
+| Upper passband | +3.198 | +3.074 | +3.263 |
+| Mains region | -3.859 | -4.093 | -3.465 |
+
+Repeated execution produced identical reported summary statistics.
+
+### Relative spectral power interpretation
+
+| Frequency band | Median difference (dB) | Approximate relative power |
+|---|---:|---:|
+| Delta | +1.444 | 139.4% |
+| Theta | +0.054 | 101.3% |
+| Alpha | +0.153 | 103.6% |
+| Beta | +1.371 | 137.1% |
+| Gamma | +3.744 | 236.8% |
+| Common passband | +0.777 | 119.6% |
+| Upper passband | +3.198 | 208.8% |
+| Mains region | -3.859 | 41.1% |
+
+The authors' integrated spectral power is used as the
+100% comparative reference.
+
+The percentages are calculated from the reported median dB
+ratios. They are not arithmetic means of the individual
+linear power ratios.
+
+### Scientific interpretation of spectral differences
+
+#### Theta and alpha bands
+
+The theta and alpha bands exhibit the closest agreement between
+the two filtering pipelines.
+
+The median theta difference is +0.054 dB, corresponding to
+approximately 1.3% greater spectral power.
+
+The median alpha difference is +0.153 dB, corresponding to
+approximately 3.6% greater spectral power.
+
+Individual PSD figures show preservation of similar spectral
+peaks within these regions.
+
+#### Delta band
+
+The project retains approximately 39.4% more delta-band power
+at the median.
+
+Differences near the lower cutoff are consistent with the
+different filter orders and effective filtering responses.
+
+#### Beta band
+
+The median beta-band difference is +1.371 dB, corresponding to
+approximately 37.1% greater spectral power.
+
+This is consistent with the earlier and more gradual attenuation
+expected from the authors' lower-order bandpass filter.
+
+#### Gamma and upper passband
+
+The gamma band exhibits the largest positive spectral difference.
+
+The median difference of +3.744 dB corresponds to approximately
+2.37 times the authors' gamma-band power.
+
+The 40-45 Hz region exhibits a median difference of +3.198 dB.
+
+These differences are consistent with the different upper cutoff
+frequencies and filter responses.
+
+Greater retained gamma-band power does not establish greater
+preservation of genuine neural activity, because unwanted
+components may also occupy this frequency region.
+
+#### Common nominal passband
+
+The median difference within 1-40 Hz is +0.777 dB.
+
+This corresponds to approximately 19.6% greater integrated
+spectral power relative to the authors' filtered recordings.
+
+The result indicates broad descriptive spectral consistency,
+with systematic differences across individual frequency bands.
+
+#### Mains-frequency region
+
+The median difference within 49-51 Hz is -3.859 dB.
+
+The project retains approximately 41.1% of the authors' spectral
+power in this region, corresponding to approximately 58.9%
+lower integrated power.
+
+This reflects the combined frequency response of the notch and
+bandpass filters rather than the isolated notch-filter response.
+
+#### High-frequency stopband
+
+Visual inspection of all eight PSD comparison figures reveals
+steeper high-frequency attenuation in the project pipeline.
+
+This behavior is consistent with its higher-order bandpass filter
+and forward-backward filtering implementation.
+
+Extremely small stopband PSD estimates should not be interpreted
+as precise measurements of residual physiological activity.
+
+Numerical precision, filtering boundaries, and spectral estimation
+effects can influence these values.
+
+Filter differences provide plausible explanations for the observed
+spectral differences but do not constitute an independently measured
+transfer function of the authors' filtering implementation.
+
+### Individual spectral figure review
+
+All eight individual reference comparison figures were visually
+inspected.
+
+Across the selected recordings:
+
+- Theta and alpha spectral structures are closely aligned between
+  the two filtering pipelines.
+- The project pipeline generally retains more beta and gamma power.
+- Both pipelines attenuate the original 50 Hz spectral peaks.
+- The project pipeline exhibits stronger high-frequency stopband
+  attenuation.
+
+The individual visual observations are consistent with the
+quantitative spectral comparison results.
+
+The comparison does not establish formal statistical equivalence
+or superiority of either filtering methodology.
+
+### Scientific visualizations
+
+The dataset-wide visualization script is executed after the
+quality assessment and reference comparison scripts.
+
+```bash
+python -m scripts.visualize_signal_quality
+```
+
+To display the figures interactively:
+
+```bash
+python -m scripts.visualize_signal_quality --show
+```
+
+The generated figures are stored in:
+
+```text
+results/figures/quality/
+```
+
+Five dataset-wide figures are generated.
+
+| Figure | Purpose |
+|---|---|
+| `recording_duration_distribution.png` | Recording duration distribution and rare exceptions |
+| `channel_sd_distribution.png` | Original and cleaned channel SD distributions |
+| `cleaned_sd_heatmap.png` | Cleaned variability for all recordings and channels |
+| `sd_outlier_counts.png` | Channel-specific exploratory quality flags |
+| `filtered_band_power_difference.png` | Distribution of spectral differences relative to Filtered_Data |
+
+The heatmap uses the transformation:
+
+$$
+z=\log_{10}(1+\sigma)
+$$
+
+This compresses the visualization's dynamic range without
+modifying the EEG signals or their stored statistics.
+
+The heatmap provides an overview of all 960 recording-channel
+combinations and highlights recurring subject-channel patterns.
+
+The spectral difference box plots summarize the 32 recording-channel
+measurements within each diagnostic frequency band.
+
+Their boxes and whiskers represent descriptive distributions,
+not confidence intervals.
+
+Eight additional PSD comparison figures are generated by the
+reference comparison script.
+
+```text
+s01_ex01_s01_filtered_comparison.png
+s02_ex02_s01_filtered_comparison.png
+s03_ex05_filtered_comparison.png
+s04_ex06_filtered_comparison.png
+s05_ex07_filtered_comparison.png
+s06_ex08_filtered_comparison.png
+s07_ex09_filtered_comparison.png
+s08_ex10_filtered_comparison.png
+```
+
+All 13 D5 figures were generated successfully using 300 DPI export
+settings and visually inspected.
+
+The three targeted recording investigations also generated
+12 figures using the existing D3 visualization script.
+
+### Complete D5 execution sequence
+
+With the dataset available and the virtual environment active:
+
+```bash
+python -m scripts.assess_signal_quality
+
+python -m scripts.compare_filtered_data
+
+python -m scripts.visualize_signal_quality
+```
+
+The three commands reproduce the complete D5 diagnostic analysis.
+
+The authors' Filtered_Data CSV files must be available locally
+for the reference comparison.
+
+### Automated unit tests
+
+The D5 unit tests use controlled synthetic signals and temporary
+CSV files.
+
+They do not require the complete EEG dataset.
+
+Execute:
+
+```bash
+python -m pytest tests/test_signal_quality.py -v
+```
+
+| Test category | Tests passed |
+|---|---:|
+| Channel statistics and input validation | 11 |
+| IQR calculation and validation | 6 |
+| Outlier detection | 3 |
+| PSD estimation | 4 |
+| Spectral band power | 3 |
+| Power ratios | 7 |
+| Sample-index validation and alignment | 4 |
+| Total | 38 |
+
+Verified local result:
+
+```text
+38 passed in 0.79s
+```
+
+The tests verify descriptive statistics, exact flat-channel
+detection, channel-specific outlier boundaries, preservation
+of inputs, known-frequency PSD estimation, numerical band-power
+integration, decibel ratios, and sample-index alignment.
+
+### Combined regression testing
+
+The D5 implementation was also tested together with the previously
+implemented project components.
+
+```bash
+python -m pytest -v --ignore=tests/test_metrics.py
+```
+
+| Component | Passed tests |
+|---|---:|
+| D2 - Dataset loading | 9 |
+| D3 - EEG preprocessing | 15 |
+| D4 - EEG windowing | 39 |
+| D5 - Signal quality | 38 |
+| E1 - Subject-wise cross-validation | 11 |
+| Total | 112 |
+
+Verified local result:
+
+```text
+112 passed, 2 warnings in 4.70s
+```
+
+The two warnings originate from intentional invalid-split tests
+in the E1 cross-validation implementation.
+
+At the time of this validation, `tests/test_metrics.py` was
+excluded because the corresponding E2 metrics implementation
+had not yet been published.
+
+This is a temporary validation limitation rather than a failure
+of the D5 implementation.
+
+Unrestricted project-wide regression testing must be repeated
+once the E2 dependency is available.
+
+The 74-test result documented in D4 describes an earlier validation
+state, before the incomplete E2 tests were added.
+
+### Generated output inventory
+
+```text
+results/
+├── diagnostics/
+│   ├── signal_quality_channels.csv
+│   ├── signal_quality_recordings.csv
+│   ├── signal_quality_outliers.csv
+│   └── filtered_data_comparison.csv
+└── figures/
+    └── quality/
+        ├── channel_sd_distribution.png
+        ├── cleaned_sd_heatmap.png
+        ├── filtered_band_power_difference.png
+        ├── recording_duration_distribution.png
+        ├── sd_outlier_counts.png
+        ├── s01_ex01_s01_filtered_comparison.png
+        ├── s02_ex02_s01_filtered_comparison.png
+        ├── s03_ex05_filtered_comparison.png
+        ├── s04_ex06_filtered_comparison.png
+        ├── s05_ex07_filtered_comparison.png
+        ├── s06_ex08_filtered_comparison.png
+        ├── s07_ex09_filtered_comparison.png
+        └── s08_ex10_filtered_comparison.png
+```
+
+Generated diagnostic tables and figures are excluded from Git
+through `.gitignore`.
+
+The source scripts are intended for version control so that
+the analysis can be reproduced locally.
+
+The original EEG recordings are never overwritten.
+
+### Scientific limitations
+
+The D5 results should be interpreted with the following
+limitations:
+
+1. Standard deviation measures amplitude variability rather
+   than directly measuring signal noise or artifact burden.
+
+2. Exact flat-channel detection does not identify intermittent
+   flat segments or all forms of electrode malfunction.
+
+3. IQR flags are exploratory, dataset-relative statistical
+   indicators rather than clinical quality thresholds.
+
+4. Original and cleaned IQR boundaries are calculated
+   independently. Changes in flag counts do not directly
+   quantify artifact removal.
+
+5. The precise origin of the suspected transient disturbances
+   has not been established.
+
+6. Frequency-selective filtering cannot reliably separate
+   physiological activity from unwanted components occupying
+   the same frequency bands.
+
+7. The authors' filtered recordings are comparative references,
+   not artifact-free ground truth.
+
+8. The eight-recording comparison is descriptive and does not
+   establish formal statistical equivalence across the dataset.
+
+9. Spectral agreement does not establish identical phase
+   characteristics, time-domain waveforms, or classification
+   performance.
+
+10. Recording-channel measurements from the same participant
+    are not statistically independent observations.
+
+11. D5 uses complete recordings. Its statistics do not
+    necessarily describe only the intervals retained after
+    the D4 duration cap.
+
+12. Dataset-wide quality statistics are used only for
+    descriptive investigation. They must not be converted into
+    data-dependent classifier exclusion rules without appropriate
+    leakage controls and scientific justification.
+
+### Implications for feature extraction and classification
+
+Residual high-amplitude disturbances may influence features such as:
+
+- Signal variance and standard deviation.
+- Root mean square amplitude.
+- Hjorth parameters.
+- Integrated spectral band power.
+- Spectral entropy.
+- Inter-channel connectivity measures.
+
+Overlapping classification windows may contain repeated portions
+of the same disturbance.
+
+Subject-specific amplitude variability is also relevant to
+the subsequent resting-state feature normalization stage.
+
+Per-subject resting-state normalization may account for some
+baseline differences between participants, but it does not
+automatically eliminate artifacts.
+
+The D5 analysis does not establish whether artifact rejection
+or additional preprocessing would improve classification accuracy.
+
+Such changes require separate experimental evaluation and
+appropriate subject-wise leakage controls.
+
+### Baseline pipeline decision
+
+The D5 investigation supports retaining the agreed baseline
+preprocessing and windowing configuration:
+
+| Component | Baseline decision |
+|---|---|
+| EEG channels | Retain T7, F8, Cz, and P4 |
+| Sampling frequency | Retain 200 Hz |
+| Notch filter | Retain 50 Hz, Q=30 |
+| Bandpass filter | Retain 1-45 Hz |
+| Butterworth order parameter | Retain 4 |
+| Duration cap | Retain 120 seconds |
+| Window length | Retain 4 seconds |
+| Window overlap | Retain 50% |
+| Recordings | Retain all 240 |
+| Automatic artifact rejection | Not introduced |
+| Resting-state normalization | Separate D6 implementation |
+| EMD | Separate D7 investigation |
+
+D5 remains a diagnostic component and does not introduce
+changes to the production preprocessing interface.
+
+### Final D5 validation summary
+
+| Deliverable | Verified result |
+|---|---:|
+| Recordings assessed | 240/240 |
+| Recording-channel combinations | 960 |
+| Exactly flat channels | 0 |
+| Original high-SD flags | 87 |
+| Preprocessed high-SD flags | 33 |
+| Unique flagged channel combinations | 114 |
+| Recordings containing flags | 51 |
+| Overall reduction in mean channel SD | 70.54% |
+| Targeted unusual-recording investigations | 3 |
+| Matched reference recordings | 8 |
+| Required reference recordings | At least 6 |
+| Spectral comparison rows | 256 |
+| Undefined cleaned/reference power ratios | 0 |
+| Diagnostic CSV files | 4 |
+| D5 scientific figures | 13 |
+| D5 unit tests passed | 38/38 |
+| Regression tests passed, excluding E2 | 112/112 |
+| Recordings excluded | 0 |
+
+Both official D5 scientific acceptance criteria have been
+satisfied:
+
+- Recording lengths and per-channel standard deviations are
+  available for all 240 recordings, with unusual signals
+  investigated.
+
+- The project's spectra have been compared against the authors'
+  Filtered_Data for eight matched recordings, with systematic
+  spectral differences quantified and scientifically interpreted.

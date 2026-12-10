@@ -125,7 +125,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: S0 · Waiting on you: D8, E4, F7, M4 · Milestone: baseline</sub>
 
-- [ ] **D5 · Data quality and `Filtered_Data` sanity check** (2 h)
+- [x] **D5 · Data quality and `Filtered_Data` sanity check** (2 h)
 
   Check that the data are healthy and that our cleaning gives results close to the dataset authors' cleaning.
 

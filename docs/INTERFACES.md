@@ -519,9 +519,818 @@ are documented in `README.md`.
 
 
 
+### D5 implementation — EEG signal quality and Filtered_Data sanity check
+
+#### Purpose
+
+D5 provides an independent diagnostic assessment of EEG
+signal quality across the complete dataset.
+
+The implementation evaluates recording lengths, channel
+amplitude variability, exploratory statistical outliers,
+and spectral agreement with the filtered recordings
+provided by the original dataset authors.
+
+D5 does not modify the existing production preprocessing
+pipeline, feature extraction interfaces, classification
+interfaces, or configuration schema.
+
+No automatic recording, channel, or window exclusion
+is introduced.
+
+#### Implementation files
+
+| File | Responsibility |
+|---|---|
+| `scripts/assess_signal_quality.py` | Dataset-wide channel statistics and exploratory quality flags |
+| `scripts/compare_filtered_data.py` | Matched reference spectral comparison |
+| `scripts/visualize_signal_quality.py` | Dataset-wide quality visualization |
+| `tests/test_signal_quality.py` | Automated D5 unit tests |
+
+The implementation reuses the existing B2 data-loading
+and preprocessing functionality.
+
+No additional Python dependencies are required.
+
+#### Input requirements
+
+The dataset-wide assessment operates on the original
+segmented EEG recordings.
+
+The preferred input location is:
+
+```text
+data/parquet/Segmented_Data/
+```
+
+If the Parquet directory is unavailable, the script uses:
+
+```text
+data/raw/Segmented_Data/
+```
+
+The reference spectral comparison requires both original
+CSV directories:
+
+```text
+data/raw/Segmented_Data/
+data/raw/Filtered_Data/
+```
+
+The standard project channel order remains:
+
+```python
+CHANNELS = ["T7", "F8", "Cz", "P4"]
+```
+
+The dataset sampling frequency is 200 Hz.
+
+The expected input signal dimensions are:
+
+```text
+(4, n_samples)
+```
+
+The complete recording duration is used for D5.
+
+The D4 duration cap and sliding-window segmentation
+are deliberately not applied during this diagnostic
+assessment.
+
+#### Channel statistics interface
+
+Location:
+
+```text
+scripts/assess_signal_quality.py
+```
+
+Function signature:
+
+```python
+channel_statistics(signal)
+```
+
+Input:
+
+- A numerical EEG array with shape `(4, n_samples)`.
+- At least one sample per channel.
+- Finite numerical values.
+- Channels arranged in the standard project order.
+
+Output:
+
+A pandas DataFrame with four rows, containing one
+row per EEG channel.
+
+| Column | Description |
+|---|---|
+| `channel` | EEG channel identifier |
+| `mean` | Mean signal amplitude |
+| `std` | Population standard deviation |
+| `minimum` | Minimum signal amplitude |
+| `maximum` | Maximum signal amplitude |
+| `peak_to_peak` | Maximum minus minimum amplitude |
+| `flat_channel` | Boolean exact-flatness indicator |
+
+Standard deviation is calculated with `ddof=0`.
+
+A channel is classified as exactly flat when its
+peak-to-peak amplitude equals zero.
+
+The function does not modify the input signal.
+
+Invalid signal dimensions, empty signals, NaN values,
+and infinite values raise `ValueError`.
+
+#### Exploratory outlier detection interfaces
+
+Function signature:
+
+```python
+iqr_bounds(values, multiplier=1.5)
+```
+
+Returns:
+
+```text
+(lower_bound, upper_bound)
+```
+
+The bounds are calculated using:
+
+$$
+IQR=Q_3-Q_1
+$$
+
+$$
+L=Q_1-1.5IQR
+$$
+
+$$
+U=Q_3+1.5IQR
+$$
+
+The multiplier is configurable through the function
+argument and defaults to 1.5.
+
+It is not a new B7 configuration parameter.
+
+Function signature:
+
+```python
+flag_sd_outliers(table)
+```
+
+Required input columns:
+
+```text
+channel
+raw_std
+cleaned_std
+```
+
+The function returns a copy of the input DataFrame
+with additional exploratory SD boundaries and
+Boolean flags.
+
+The boundaries are calculated independently for
+each EEG channel and preprocessing stage.
+
+Additional columns:
+
+```text
+raw_sd_lower_bound
+raw_sd_upper_bound
+raw_low_sd
+raw_high_sd
+
+cleaned_sd_lower_bound
+cleaned_sd_upper_bound
+cleaned_low_sd
+cleaned_high_sd
+```
+
+These flags indicate statistical unusualness.
+
+They are not confirmed artifact labels or automatic
+exclusion criteria.
+
+#### Recording and dataset assessment interfaces
+
+Function signatures:
+
+```python
+assess_recording(record, config)
+
+assess_dataset(config)
+
+save_results(table, output_dir)
+```
+
+`assess_recording()` accepts one recording from the
+existing D2 recording inventory and the project
+configuration.
+
+It loads the original signal, calculates channel
+statistics, applies D3 preprocessing, and calculates
+the corresponding cleaned statistics.
+
+`assess_dataset()` processes all 240 segmented EEG
+recordings and returns the combined quality table.
+
+The expected output contains:
+
+```text
+240 recordings x 4 channels = 960 rows
+```
+
+The implementation rejects unexpected recording counts
+and duplicate recording-channel combinations.
+
+`save_results()` generates the detailed channel-level,
+recording-level, and flagged-channel CSV tables.
+
+#### Quality assessment output files
+
+All diagnostic CSV files are saved under:
+
+```text
+results/diagnostics/
+```
+
+| File | Verified data rows |
+|---|---:|
+| `signal_quality_channels.csv` | 960 |
+| `signal_quality_recordings.csv` | 240 |
+| `signal_quality_outliers.csv` | 114 |
+
+The recording-level table has the following schema:
+
+```text
+recording
+subject
+experiment
+session
+raw_samples
+raw_duration_s
+cleaned_samples
+cleaned_duration_s
+T7_raw_std
+F8_raw_std
+Cz_raw_std
+P4_raw_std
+T7_cleaned_std
+F8_cleaned_std
+Cz_cleaned_std
+P4_cleaned_std
+```
+
+The verified recording-level table dimensions are:
+
+```text
+(240, 16)
+```
+
+These diagnostic tables are separate from the B3
+classification feature table.
+
+They must not be used directly as classifier inputs.
+
+#### Reference sample-alignment interfaces
+
+Location:
+
+```text
+scripts/compare_filtered_data.py
+```
+
+Function signatures:
+
+```python
+read_sample_indices(path)
+
+verify_sample_alignment(raw_path, filtered_path)
+```
+
+`read_sample_indices()` reads the first CSV column
+and validates that the sample indices are finite,
+integer-valued, and consecutive.
+
+`verify_sample_alignment()` requires exact equality
+between the segmented and filtered sample-index arrays.
+
+It returns the number of matched samples.
+
+A mismatch raises `ValueError`.
+
+The implementation does not silently shift, truncate,
+or pad mismatched recordings.
+
+#### Power spectral density interface
+
+Function signature:
+
+```python
+compute_psd(signal, fs)
+```
+
+Inputs:
+
+- EEG signal with shape `(4, n_samples)`.
+- Positive sampling frequency.
+- Finite numerical signal values.
+- Sufficient samples for at least one Welch segment.
+
+Returns:
+
+```python
+frequencies, psd
+```
+
+Welch PSD estimation uses:
+
+| Parameter | Value |
+|---|---|
+| Window function | Hann |
+| Segment duration | 4 seconds |
+| Segment overlap | 50% |
+| Segment detrending | Constant |
+| Scaling | Density |
+
+At the dataset sampling frequency of 200 Hz:
+
+```text
+Samples per Welch segment: 800
+Overlapping samples: 400
+Frequency-bin spacing: 0.25 Hz
+Frequency range: 0-100 Hz
+Number of frequency bins: 401
+```
+
+The expected output dimensions at 200 Hz are:
+
+```text
+frequencies: (401,)
+psd:         (4, 401)
+```
+
+The same spectral estimation settings are applied
+to original, project-preprocessed, and authors'
+filtered EEG signals.
+
+#### Spectral band-power interfaces
+
+Function signature:
+
+```python
+band_power(frequencies, psd, low, high)
+```
+
+The function integrates PSD values within the
+specified frequency band using trapezoidal
+numerical integration.
+
+The frequency grid must be strictly increasing,
+and PSD values must be finite and non-negative.
+
+The selected band must contain at least two
+frequency bins.
+
+Function signature:
+
+```python
+power_ratio_db(numerator, denominator)
+```
+
+The relative power ratio is defined as:
+
+$$
+R_{dB}=10\log_{10}
+\left(\frac{P_1}{P_2}\right)
+$$
+
+Positive values indicate greater numerator power.
+
+Negative values indicate lower numerator power.
+
+Zero indicates equal integrated spectral power.
+
+Ratios involving zero power are returned as NaN.
+
+Negative or non-finite power inputs are rejected.
+
+#### Diagnostic spectral bands
+
+| Band | Frequency range (Hz) |
+|---|---|
+| `delta` | 1-4 |
+| `theta` | 4-8 |
+| `alpha` | 8-13 |
+| `beta` | 13-30 |
+| `gamma` | 30-45 |
+| `common_passband` | 1-40 |
+| `upper_passband` | 40-45 |
+| `mains_region` | 49-51 |
+
+These bands are used for diagnostic comparison.
+
+The additional comparison regions do not modify
+the existing B3 feature definitions or B7
+configuration schema.
+
+Some diagnostic frequency regions overlap and
+must not be treated as mutually exclusive
+components of total signal power.
+
+#### Matched recording comparison interface
+
+Function signature:
+
+```python
+compare_recording(
+    recording,
+    config,
+    output_dir,
+    show=False,
+)
+```
+
+The function compares:
+
+1. Original segmented EEG.
+2. EEG preprocessed using the D3 pipeline.
+3. Authors' filtered EEG.
+
+The implementation requires matching sample
+indices, compatible signal dimensions, a
+200 Hz reference sampling frequency, and
+identical PSD frequency grids.
+
+It returns a DataFrame containing quantitative
+spectral comparisons and generates a four-channel
+PSD comparison figure.
+
+The default selection contains eight recordings:
+
+```text
+s01_ex01_s01
+s02_ex02_s01
+s03_ex05
+s04_ex06
+s05_ex07
+s06_ex08
+s07_ex09
+s08_ex10
+```
+
+This selection covers all eight experiment identifiers
+and eight different participants.
+
+#### Reference comparison output schema
+
+The quantitative comparison results are saved to:
+
+```text
+results/diagnostics/filtered_data_comparison.csv
+```
+
+The output columns are:
+
+```text
+recording
+channel
+samples
+duration_s
+sampling_frequency
+sample_indices_match
+band
+low_hz
+high_hz
+raw_power
+cleaned_power
+authors_power
+cleaned_vs_raw_db
+authors_vs_raw_db
+cleaned_vs_authors_db
+```
+
+The verified default output dimensions are:
+
+```text
+(256, 15)
+```
+
+The 256 rows represent:
+
+```text
+8 recordings x 4 channels x 8 frequency bands
+```
+
+All eight selected recording pairs passed the
+complete sample-index alignment check.
+
+No undefined cleaned/reference power ratios
+were observed.
+
+#### Reproducible execution commands
+
+From the repository root, with the virtual
+environment active:
+
+```bash
+python -m scripts.assess_signal_quality
+
+python -m scripts.compare_filtered_data
+
+python -m scripts.visualize_signal_quality
+```
+
+Optional interactive visualization:
+
+```bash
+python -m scripts.compare_filtered_data --show
+
+python -m scripts.visualize_signal_quality --show
+```
+
+Specific recordings can be compared using:
+
+```bash
+python -m scripts.compare_filtered_data \
+    --recordings s01_ex01_s01 s02_ex02_s01
+```
+
+The default eight-recording execution should be
+used to reproduce the official D5 results.
+
+A custom recording selection overwrites the
+spectral comparison CSV. Rerun the default
+comparison before regenerating the official
+dataset-wide summary figures.
+
+#### Generated visualizations
+
+D5 generates eight individual PSD comparison
+figures and five dataset-wide summary figures.
+
+Output directory:
+
+```text
+results/figures/quality/
+```
+
+The five dataset-wide figures are:
+
+```text
+recording_duration_distribution.png
+channel_sd_distribution.png
+cleaned_sd_heatmap.png
+sd_outlier_counts.png
+filtered_band_power_difference.png
+```
+
+All 13 figures were generated successfully
+and visually reviewed.
+
+The existing D3 visualization script was also
+reused to investigate the following recordings:
+
+```text
+s01_ex05
+s02_ex07
+s17_ex07
+```
+
+Generated diagnostic CSV files and figures
+are excluded from Git through `.gitignore`.
+
+The source scripts remain version-controlled
+for reproducibility.
+
+#### Configuration compatibility
+
+D5 reuses the existing B7 configuration.
+
+Relevant settings include:
+
+```yaml
+paths:
+  raw: data/raw
+  results: results
+
+preprocess:
+  target_fs: 200
+  notch_hz: 50
+  notch_q: 30
+  bandpass_hz: [1, 45]
+  filter_order: 4
+  emd:
+    enabled: false
+```
+
+No D5-specific configuration keys are introduced.
+
+The D4 duration cap and window parameters remain
+unchanged and are not applied by D5.
+
+The diagnostic Welch segment duration and overlap
+are defined independently in the comparison script.
+
+They do not automatically change when the
+classification window configuration is modified.
+
+#### Validation results
+
+- 38/38 D5 unit tests passed.
+- 112/112 combined local regression tests passed,
+  excluding the incomplete E2 metrics implementation.
+- All 240 recordings successfully assessed.
+- All 960 recording-channel combinations analyzed.
+- Zero exactly flat original channels.
+- Zero exactly flat preprocessed channels.
+- 87 original high-SD flags.
+- 33 preprocessed high-SD flags.
+- Zero low-SD flags at either stage.
+- 114 unique flagged recording-channel combinations.
+- 51 recordings containing at least one flag.
+- Three unusual recordings individually investigated.
+- Eight matched Filtered_Data recordings compared.
+- 256 quantitative spectral comparison rows generated.
+- Zero undefined cleaned/reference spectral ratios.
+- Four diagnostic CSV files generated.
+- 13 D5 scientific figures generated.
+- No recordings automatically excluded.
+
+Local D5 unit-test result:
+
+```text
+38 passed in 0.79s
+```
+
+Combined regression command:
+
+```bash
+python -m pytest -v --ignore=tests/test_metrics.py
+```
+
+Verified result:
+
+```text
+112 passed, 2 warnings in 4.70s
+```
+
+The warnings originate from intentional invalid
+cross-validation split tests in E1.
+
+At the time of validation, unrestricted regression
+testing was blocked by the missing E2 metrics
+implementation.
+
+Full-project testing must be repeated when
+that dependency becomes available.
+
+#### Principal scientific findings
+
+The overall mean channel standard deviation
+decreased from approximately 19.8400 microvolts
+to 5.8445 microvolts after preprocessing.
+
+This represents a reduction of approximately
+70.54% in mean amplitude variability.
+
+The number of exploratory high-SD flags
+decreased from 87 to 33.
+
+F8 accounts for 15 of the 33 cleaned
+high-SD flags.
+
+The individual recording investigations revealed:
+
+- `s01_ex05`: intermittent high-amplitude
+  excursions, particularly in F8.
+
+- `s02_ex07`: a prominent synchronized
+  multichannel disturbance approximately
+  between 53 and 60 seconds.
+
+- `s17_ex07`: low cleaned P4 variability
+  without an exactly flat signal.
+
+The precise origin of the suspected disturbances
+has not been established.
+
+#### Reference spectral comparison results
+
+Median integrated spectral power differences
+relative to the authors' filtered recordings:
+
+| Frequency band | Median difference (dB) |
+|---|---:|
+| Delta | +1.444 |
+| Theta | +0.054 |
+| Alpha | +0.153 |
+| Beta | +1.371 |
+| Gamma | +3.744 |
+| Common passband | +0.777 |
+| Upper passband | +3.198 |
+| Mains region | -3.859 |
+
+Theta and alpha bands demonstrate particularly
+close descriptive agreement.
+
+The systematic differences in other bands are
+consistent with differences in bandpass cutoffs,
+filter orders, and effective filtering responses.
+
+The project retains approximately 2.37 times
+the reference gamma-band power at the median.
+
+The project retains approximately 41.1% of the
+reference power in the 49-51 Hz region at
+the median.
+
+These results describe relative spectral power
+and do not establish that one filtering
+methodology is scientifically superior.
+
+#### Downstream integration
+
+D5 is an independent diagnostic stage.
+
+No additional mandatory function call is
+introduced into the production pipeline.
+
+The existing loading, preprocessing,
+windowing, feature extraction, and
+classification interfaces remain unchanged.
+
+The BME feature-extraction team should be
+aware that residual transient disturbances
+may influence amplitude-sensitive, spectral,
+and connectivity features.
+
+Per-subject resting-state feature normalization
+will be implemented separately during D6.
+
+Optional EMD-based preprocessing will be
+investigated separately during D7.
+
+No D5-derived exclusion threshold should be
+applied to classification data without
+scientific justification, team agreement,
+and appropriate leakage controls.
+
+#### Scientific considerations
+
+Standard deviation measures amplitude
+variability rather than directly measuring
+artifact burden.
+
+A reduction in standard deviation must not
+be interpreted as an equivalent percentage
+of noise removed.
+
+Exactly flat-channel detection does not
+identify all possible signal-quality problems.
+
+Exploratory IQR boundaries are estimated
+independently for original and cleaned
+signals and therefore do not directly
+quantify artifact removal.
+
+The authors' filtered recordings serve as
+comparative references rather than
+artifact-free ground truth.
+
+The eight-recording comparison is descriptive
+and does not establish formal statistical
+equivalence.
+
+Measurements from channels belonging to
+the same recording or participant are
+not statistically independent.
+
+D5 uses complete recording durations and
+therefore does not necessarily describe
+only the samples retained by D4.
+
+The agreed baseline preprocessing and
+windowing configuration remains unchanged.
+
+Further scientific interpretation, mathematical
+definitions, dataset statistics, individual
+recording investigations, and reproducible
+visualization instructions are documented
+in `README.md`.
+
+
+
+
 ## Change log
 
 | What changed | Who | Team told? |
 |---|---|---|
 | 2026-12-09 — D3: Added notch_q=30 and Butterworth filter_order=4. Documented linear detrending and zero-phase SOS filtering. No function interface changes. | Giannis (CS-1) | Yes |
 | 2026-12-10 — D4: Implemented configurable duration truncation and sliding-window segmentation. Added truncate_signal() and window_recording() supporting functions. Existing B2 interface and B7 configuration schema unchanged. Validated all 240 recordings and generated 14,134 complete EEG windows. | Giannis (CS-1) | Yes |
+| 2026-12-10 — D5: Implemented dataset-wide EEG quality assessment, channel-specific exploratory SD outlier detection, and matched spectral comparison against Filtered_Data. Assessed all 240 recordings and 960 recording-channel combinations. Compared eight matched reference recordings and generated four diagnostic CSV files and 13 scientific figures. Existing B1-B7 production interface contracts and configuration schema unchanged. No automatic data exclusions introduced. | Giannis (CS-1) | Yes |

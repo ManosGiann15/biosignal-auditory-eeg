@@ -20,3 +20,5 @@ __pycache__/
 docs/*.pdf
 docs/slides/
 prompts/
+
+/results/figures/quality/
