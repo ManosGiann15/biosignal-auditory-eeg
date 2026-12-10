@@ -29,6 +29,7 @@ features:
     beta: [13, 30]
     gamma: [30, 45]
   rest_experiments: [1, 2]
+  rest_normalise: true
 
 cv:
   inner_splits: 5

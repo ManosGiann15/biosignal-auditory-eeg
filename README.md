@@ -2303,3 +2303,1950 @@ satisfied:
 - The project's spectra have been compared against the authors'
   Filtered_Data for eight matched recordings, with systematic
   spectral differences quantified and scientifically interpreted.
+
+
+
+---
+
+## Per-subject resting-state feature normalisation (D6)
+
+### Objective
+
+EEG feature distributions may differ between participants
+because of physiological variability, recording conditions,
+electrode contact, and other factors.
+
+D6 implements participant-specific resting-state feature
+normalisation.
+
+Instead of representing auditory EEG windows only through
+their absolute extracted feature values, each feature is
+expressed relative to the resting reference distribution
+of the same participant.
+
+The objectives are to:
+
+- Account for participant-specific resting feature levels.
+- Account for participant-specific resting feature variability.
+- Express feature values as standardised deviations from rest.
+- Estimate reference statistics independently for each participant.
+- Prevent auditory observations from influencing resting references.
+- Prevent reference statistics from being shared between participants.
+- Support controlled experiments with and without normalisation.
+- Preserve the existing B3 feature-table interface.
+- Maintain compatibility with subject-wise classification.
+
+Successful mathematical normalisation does not automatically
+establish improved classification accuracy.
+
+Its effectiveness must be evaluated using actual EEG features
+and the agreed classification experiments.
+
+### Position within the processing pipeline
+
+The intended auditory classification workflow is:
+
+```text
+Original EEG recordings
+        |
+        v
+Dataset loading (D2)
+        |
+        v
+Continuous EEG preprocessing (D3)
+        |
+        v
+Optional EMD preprocessing (D7)
+        |
+        v
+Duration cap and windowing (D4)
+        |
+        v
+Feature extraction (BME)
+        |
+        v
+Complete feature table including resting recordings
+        |
+        v
+Per-subject resting-state normalisation (D6)
+        |
+        v
+Auditory classification problem selection
+        |
+        v
+Subject-wise nested cross-validation (E1)
+        |
+        v
+Training-fold scaling and feature selection
+        |
+        v
+Classifier training and prediction
+        |
+        v
+Evaluation metrics (E2)
+```
+
+D6 operates on extracted numerical features rather than
+continuous EEG voltage samples.
+
+The resting feature table must remain available when D6
+reference statistics are calculated.
+
+Selecting auditory experiments before calculating the
+resting references would remove the required calibration data.
+
+The workflow above describes the intended integration for
+auditory classification problems A, B, and C.
+
+The resting-state control and drift experiments require
+separate consideration of their calibration protocols.
+
+D5 remains an independent signal-quality diagnostic stage
+rather than an additional mandatory transformation.
+
+Production pipeline integration will be completed during D8.
+
+### Distinction between normalisation procedures
+
+Three different operations must not be confused.
+
+| Operation | Processing level | Purpose |
+|---|---|---|
+| Linear detrending | Continuous EEG | Remove fitted constant offsets and linear trends |
+| Resting-state feature normalisation | Extracted feature table | Express features relative to the same participant's resting EEG |
+| Classifier-level standardisation | Machine-learning pipeline | Scale features using statistics fitted within training folds |
+
+D6 does not replace the existing D3 preprocessing
+implementation.
+
+D6 also does not replace the StandardScaler operation
+inside the classification pipeline.
+
+Classifier-level scaling and feature selection must
+continue to be fitted exclusively using the appropriate
+training-fold observations.
+
+Additional continuous-signal baseline removal has not
+been introduced during D6.
+
+Its methodological definition remains subject to further
+clarification.
+
+### Implementation
+
+The D6 implementation is provided through the following files.
+
+| File | Responsibility |
+|---|---|
+| `src/preprocess/normalization.py` | Core resting-state feature normalisation |
+| `tests/test_normalization.py` | Automated unit and acceptance tests |
+| `scripts/validate_normalization.py` | Full-size synthetic feature-table validation |
+| `scripts/visualize_normalization.py` | Reproducible diagnostic visualisations |
+| `configs/default.yaml` | Normalisation configuration |
+| `.gitignore` | Exclusion of generated normalisation figures |
+
+No additional external Python dependencies are required.
+
+The implementation and diagnostics use the existing NumPy,
+Pandas, PyYAML, PyArrow, Matplotlib, and pytest dependencies.
+
+### Public function interfaces
+
+The implementation provides three public functions.
+
+```python
+compute_rest_statistics(
+    table,
+    feature_columns,
+    rest_experiments=None,
+)
+```
+
+This function calculates participant-specific resting means
+and population standard deviations.
+
+It returns two Pandas DataFrames indexed by participant,
+with the selected feature names as columns.
+
+```python
+rest_normalise(
+    table,
+    feature_columns,
+    rest_experiments=None,
+)
+```
+
+This function applies resting-state feature normalisation.
+
+It returns a feature table with the same shape, metadata,
+row ordering, column ordering, and index as the input.
+
+```python
+normalise_features(
+    table,
+    feature_columns,
+    config,
+)
+```
+
+This function provides the configuration-controlled
+entry point for normalisation.
+
+When normalisation is disabled, an independent copy of
+the original feature table is returned.
+
+The default resting experiment identifiers are 1 and 2.
+
+Using `None` as the Python default argument avoids
+a mutable default list while preserving the agreed
+B3 resting-reference behaviour.
+
+### Feature-table structure
+
+The implementation follows the B3 feature-table contract.
+
+The first five columns identify individual EEG windows.
+
+| Metadata column | Description |
+|---|---|
+| `subject` | Participant identifier |
+| `experiment` | Experimental recording identifier |
+| `condition` | Experimental condition |
+| `session` | Recording session identifier |
+| `window` | Window identifier within a recording |
+
+All remaining columns represent extracted numerical features.
+
+Feature names follow the agreed convention:
+
+```text
+family__location__detail
+```
+
+Examples include:
+
+```text
+abspower__T7__alpha
+relpower__Cz__theta
+stats__F8__std
+wpli__T7-F8__beta
+```
+
+D6 supports the complete feature representation or an
+explicitly selected subset of feature columns.
+
+The original metadata and unselected feature columns
+remain unchanged.
+
+### Resting reference recordings
+
+The default reference consists of experiments EX01 and EX02.
+
+| Experiment | Recording condition | Used to estimate resting references |
+|---|---|---|
+| EX01 | Resting EEG, eyes open | Yes |
+| EX02 | Resting EEG, eyes closed | Yes |
+| EX05 | Auditory recording | No |
+| EX06 | Auditory recording | No |
+| EX07 | Auditory recording | No |
+| EX08 | Auditory recording | No |
+| EX09 | Auditory recording | No |
+| EX10 | Auditory recording | No |
+
+All available resting windows belonging to the configured
+reference experiments are pooled separately for each participant.
+
+Each resting window receives equal weight.
+
+The method does not assign equal weight independently
+to every recording, session, or resting condition.
+
+Consequently, a longer recording may contribute more windows
+to the resting reference than a shorter recording.
+
+Overlapping windows are included in the descriptive
+reference calculation.
+
+The resulting means and standard deviations must not
+be interpreted as statistics estimated from independent
+physiological observations.
+
+### Mathematical formulation
+
+Let:
+
+- s denote a participant.
+- f denote an extracted numerical feature.
+- R_s denote the resting windows belonging to participant s.
+- N_s denote the number of available resting windows.
+- x_i,f denote feature f measured in window i.
+
+The participant-specific resting feature mean is:
+
+$$
+\mu_{s,f}
+=
+\frac{1}{N_s}
+\sum_{i \in R_s} x_{i,f}
+$$
+
+The participant-specific resting population standard
+deviation is:
+
+$$
+\sigma_{s,f}
+=
+\sqrt{
+\frac{1}{N_s}
+\sum_{i \in R_s}
+(x_{i,f}-\mu_{s,f})^2
+}
+$$
+
+The normalised feature value is:
+
+$$
+z_{i,f}
+=
+\frac{x_{i,f}-\mu_{s,f}}{\sigma_{s,f}}
+$$
+
+Each participant and feature has an independent
+resting reference.
+
+The implementation uses population standard deviation,
+corresponding to:
+
+```python
+ddof=0
+```
+
+For nonconstant resting features, the resulting resting
+distribution has approximately zero mean and unit
+population standard deviation.
+
+Auditory observations are transformed using the same
+participant-specific resting reference.
+
+Their resulting means and standard deviations are
+not constrained to zero and one.
+
+### Numerical example
+
+Consider two participants with different absolute
+feature magnitudes.
+
+| Measurement | Participant 1 | Participant 2 |
+|---|---:|---:|
+| First resting value | 8 | 24 |
+| Second resting value | 12 | 36 |
+| Resting mean | 10 | 30 |
+| Resting population SD | 2 | 6 |
+| Auditory feature value | 14 | 42 |
+| Normalised auditory feature | 2 | 2 |
+
+Although the absolute auditory feature values differ,
+both observations are two resting standard deviations
+above their respective participant-specific means.
+
+This example illustrates the mathematical purpose of
+D6 and does not represent measured physiological EEG
+results.
+
+### Reference estimation
+
+The implementation first identifies the resting observations.
+
+```python
+rest_mask = table["experiment"].isin(rest_experiments)
+```
+
+Only observations matching the configured reference
+experiment identifiers contribute to the reference
+statistics.
+
+The selected observations are then grouped independently
+by participant.
+
+```python
+grouped = rest.groupby(
+    "subject",
+    sort=False,
+    observed=True,
+)[feature_columns]
+```
+
+Resting means and standard deviations are calculated using:
+
+```python
+means = grouped.mean()
+
+standard_deviations = grouped.std(ddof=0)
+```
+
+Auditory observations do not contribute to these
+calculations under the default configuration.
+
+The `condition` column is not used to estimate
+resting reference statistics.
+
+The `experiment` column identifies the calibration
+recordings and must contain the correct experiment
+identifiers.
+
+### Participant-specific transformation
+
+The computed reference statistics are aligned with each
+feature-table row using its participant identifier.
+
+```python
+subjects = table["subject"].to_numpy()
+
+row_means = means.reindex(subjects).to_numpy()
+
+row_standard_deviations = (
+    safe_standard_deviations
+    .reindex(subjects)
+    .to_numpy()
+)
+```
+
+The numerical transformation is performed independently
+for every selected feature value.
+
+```python
+normalised_values = (
+    values - row_means
+) / row_standard_deviations
+```
+
+The transformed features are assigned to a copy of the
+original feature table.
+
+The operation does not modify the original input table.
+
+### Zero resting standard deviation
+
+A resting feature may have exactly zero standard deviation
+if its value is constant across the available resting windows.
+
+Direct division by zero would produce undefined or
+infinite normalised values.
+
+The implementation therefore uses the following safeguard:
+
+```python
+safe_standard_deviations = standard_deviations.mask(
+    standard_deviations == 0.0,
+    1.0,
+)
+```
+
+The actual resting standard deviation remains zero
+in the reference statistics.
+
+Only the denominator used for transformation is replaced.
+
+For a constant resting feature, the transformation becomes:
+
+$$
+x_{\mathrm{corrected}} = x - \mu_{\mathrm{rest}}
+$$
+
+This fallback produces a mean-centred feature rather
+than a genuine unit-variance z-score.
+
+The transformed resting values remain constant and
+have zero standard deviation.
+
+The fallback is an explicit engineering decision used
+to preserve the feature-table structure and avoid
+undefined numerical output.
+
+It does not establish that constant resting features
+are physiologically informative.
+
+Very small nonzero resting standard deviations may
+still produce large normalised values.
+
+No arbitrary minimum-SD threshold or feature clipping
+has been introduced.
+
+Such behaviour must be evaluated when actual EEG
+features become available.
+
+### Missing resting references
+
+Every participant included in an enabled normalisation
+operation must have an available resting reference.
+
+If a participant has no matching resting observations,
+the implementation raises an informative ValueError.
+
+It does not substitute:
+
+- Another participant's resting statistics.
+- Dataset-wide resting statistics.
+- Auditory feature statistics.
+- Artificial reference values.
+
+When normalisation is disabled, no resting reference
+is required.
+
+This permits controlled non-normalised experiments.
+
+### Input validation
+
+The implementation validates the feature table before
+calculating reference statistics.
+
+| Validation requirement | Behaviour |
+|---|---|
+| Pandas DataFrame input | Required |
+| Nonempty table | Required |
+| Unique column names | Required |
+| Required metadata columns | Required |
+| Missing metadata | Rejected |
+| Nonempty feature selection | Required |
+| Duplicate feature selection | Rejected |
+| Metadata selected as features | Rejected |
+| Missing feature columns | Rejected |
+| Nonnumerical features | Rejected |
+| Boolean features | Rejected |
+| Complex-valued features | Rejected |
+| NaN or infinite selected features | Rejected |
+| Nonempty resting experiment selection | Required |
+| Missing participant reference | Rejected |
+| Non-finite reference statistics | Rejected |
+| Non-finite transformed values | Rejected |
+
+Selected numerical features are processed using
+float64 numerical precision.
+
+Integer-valued numerical features produce floating-point
+normalised outputs.
+
+No automatic imputation is performed.
+
+### Data preservation
+
+The normalisation interface preserves:
+
+- The number of rows.
+- The number of columns.
+- Metadata values.
+- Metadata column types.
+- Original row order.
+- Original column order.
+- Original DataFrame index.
+- Unselected feature columns.
+- The original input DataFrame.
+
+The implementation supports shuffled rows, nonconsecutive
+indices, and duplicate DataFrame index values.
+
+Duplicate DataFrame indices do not imply that duplicate
+experimental metadata combinations are valid.
+
+The full-size integration validation separately checks
+for duplicate metadata combinations.
+
+### Configuration
+
+D6 introduces one additional configuration key.
+
+```yaml
+features:
+  bands:
+    delta: [1, 4]
+    theta: [4, 8]
+    alpha: [8, 13]
+    beta: [13, 30]
+    gamma: [30, 45]
+  rest_experiments: [1, 2]
+  rest_normalise: true
+```
+
+| Configuration key | Meaning |
+|---|---|
+| `features.rest_experiments` | Experiment identifiers defining the resting reference |
+| `features.rest_normalise` | Enable or disable resting-state feature normalisation |
+
+The default project configuration enables resting-state
+normalisation when the D6 configuration-controlled
+function is called.
+
+For non-normalised ablation experiments, use:
+
+```yaml
+features:
+  rest_normalise: false
+```
+
+Only the relevant setting should be changed in the
+complete configuration file.
+
+The other feature, preprocessing, windowing,
+cross-validation, model, and permutation settings
+must be preserved.
+
+The normalisation switch must be a Boolean value.
+
+Quoted strings such as `"true"` and `"false"` are
+not accepted as Boolean configuration values.
+
+The configuration key does not independently trigger
+normalisation without a corresponding function call.
+
+Automatic execution through the production run command
+remains part of D8 integration.
+
+### Configuration-controlled usage
+
+The following example uses the full-size synthetic
+integration feature table.
+
+```python
+import pandas as pd
+import yaml
+
+from src.preprocess.normalization import (
+    METADATA_COLUMNS,
+    normalise_features,
+)
+
+with open("configs/default.yaml") as file:
+    config = yaml.safe_load(file)
+
+table = pd.read_parquet(
+    "data/stub/processed/features_integration.parquet"
+)
+
+feature_columns = [
+    column
+    for column in table.columns
+    if column not in METADATA_COLUMNS
+]
+
+normalised = normalise_features(
+    table,
+    feature_columns,
+    config,
+)
+
+print(table.shape)
+print(normalised.shape)
+```
+
+The feature table must include the configured resting
+reference recordings when normalisation is enabled.
+
+The function returns the transformed table without
+overwriting the original Parquet file.
+
+### Reference-statistics usage
+
+Reference statistics can also be inspected independently
+of the normalisation transformation.
+
+```python
+from src.preprocess.normalization import (
+    compute_rest_statistics,
+)
+
+means, standard_deviations = compute_rest_statistics(
+    table,
+    feature_columns,
+    rest_experiments=[1, 2],
+)
+
+print(means.shape)
+print(standard_deviations.shape)
+```
+
+For the complete synthetic integration feature table,
+the reference matrix dimensions are:
+
+```text
+(20, 170)
+(20, 170)
+```
+
+These dimensions correspond to 20 participants
+and 170 numerical features.
+
+### Independence safeguards
+
+D6 reference estimation is designed to satisfy two
+explicit independence requirements.
+
+#### Stimulation independence
+
+Changing auditory stimulation feature values must not
+change any participant's resting mean or standard deviation.
+
+Only observations from the configured resting experiments
+contribute to reference estimation.
+
+#### Participant independence
+
+Changing the resting or auditory feature values belonging
+to one participant must not change another participant's
+resting reference statistics.
+
+Reference calculations are grouped by participant.
+
+No shared dataset-wide resting mean or standard deviation
+is used.
+
+#### Condition-label independence
+
+Changing the `condition` metadata values does not
+change the calculated resting reference statistics.
+
+The resting reference is selected through experiment
+identifiers rather than the `condition` column.
+
+These identifiers must refer to the intended resting
+calibration recordings.
+
+Condition-label independence does not establish that
+every evaluation protocol is automatically free from
+data leakage.
+
+### Subject-wise evaluation considerations
+
+The project's auditory classification experiments use
+subject-wise nested cross-validation.
+
+D6 reference statistics can be calculated independently
+for each participant without sharing statistics across
+training and held-out participants.
+
+However, applying D6 to a held-out participant requires
+the availability of that participant's resting EEG features.
+
+Therefore, the auditory evaluation protocol must explicitly
+assume participant-specific resting calibration is available
+at inference time.
+
+This is different from a protocol in which the held-out
+participant provides no calibration recordings.
+
+Under the latter protocol, participant-specific resting
+normalisation cannot be applied in its current form.
+
+The existing classifier-level scaling and feature-selection
+operations remain inside the machine-learning pipeline
+and must be fitted using training-fold observations only.
+
+### Resting-state control and drift experiments
+
+The resting-state control and drift experiments use
+resting EEG observations as classification inputs.
+
+Applying reference statistics calculated from the same
+evaluation observations can introduce information from
+the evaluation data into the preprocessing procedure.
+
+Consequently, the auditory calibration protocol must
+not automatically be reused for these experiments.
+
+An appropriate independently available reference,
+or a non-normalised experimental configuration,
+must be considered separately.
+
+The final protocol remains subject to team agreement.
+
+### Automated unit tests
+
+The D6 test suite is implemented in:
+
+```text
+tests/test_normalization.py
+```
+
+The automated tests use deterministic synthetic feature
+tables with analytically known expected results.
+
+The test suite covers:
+
+- Known resting means.
+- Known resting population standard deviations.
+- Known normalised feature values.
+- Zero normalised resting means.
+- Unit normalised resting standard deviations.
+- Alternative resting experiment selection.
+- Equal weighting of resting windows.
+- Stimulation independence.
+- Participant independence.
+- Condition-label independence.
+- Independent feature transformations.
+- Zero-SD fallback behaviour.
+- Single-window resting references.
+- Missing resting reference errors.
+- Shape and metadata preservation.
+- Original input preservation.
+- Row and column order preservation.
+- Shuffled rows and custom indices.
+- Duplicate DataFrame indices.
+- Feature-subset normalisation.
+- Integer-to-floating-point transformation.
+- Invalid input handling.
+- Non-finite input and output detection.
+- Enabled and disabled configuration modes.
+- Default project configuration compatibility.
+
+Execute:
+
+```bash
+python -m pytest tests/test_normalization.py -v
+```
+
+Verified result on 2026-12-10:
+
+```text
+61 passed in 0.50s
+```
+
+All 61 collected tests passed.
+
+### Official D6 acceptance tests
+
+The mandatory D6 acceptance requirements are verified
+through the following dedicated tests.
+
+```bash
+python -m pytest \
+    tests/test_normalization.py::test_stimulation_does_not_change_rest_statistics \
+    tests/test_normalization.py::test_other_subject_does_not_change_rest_statistics \
+    tests/test_normalization.py::test_normalisation_enabled \
+    tests/test_normalization.py::test_normalisation_disabled \
+    -v
+```
+
+Verified result:
+
+```text
+4 passed in 0.20s
+```
+
+| Acceptance criterion | Result |
+|---|---|
+| Resting reference unaffected by auditory data changes | PASS |
+| Resting reference unaffected by another participant | PASS |
+| Normalisation enabled through configuration | PASS |
+| Normalisation disabled through configuration | PASS |
+
+These four acceptance tests are included within the
+61-test D6 suite.
+
+They are executed separately to provide explicit
+verification of the official task requirements.
+
+### Complete regression testing
+
+The complete project test suite was executed after
+introducing the D6 implementation.
+
+```bash
+python -m pytest -v
+```
+
+Verified result on 2026-12-10:
+
+```text
+189 passed, 2 warnings in 4.86s
+```
+
+| Component | Tests passed |
+|---|---:|
+| D2 — Dataset loading | 9 |
+| D3 — EEG preprocessing | 15 |
+| D4 — Windowing | 39 |
+| D5 — Signal quality assessment | 38 |
+| D6 — Resting-state normalisation | 61 |
+| E1–E3 — Evaluation and classification | 27 |
+| Total | 189 |
+
+The previous complete regression baseline contained
+128 passing tests.
+
+D6 increased the automated test suite by 61 cases.
+
+All previous tests continued to pass.
+
+The two warnings originated from intentionally invalid
+KFold splitting strategies used to test the evaluation
+module's subject-wise leakage safeguards.
+
+The warnings state:
+
+```text
+UserWarning: The groups parameter is ignored by KFold
+```
+
+The corresponding leakage-detection tests passed.
+
+No regression was detected in the existing tested
+loading, preprocessing, windowing, quality assessment,
+or evaluation functionality.
+
+### Full-size synthetic feature-table validation
+
+Unit tests establish mathematical correctness and
+robustness using controlled feature tables.
+
+A separate full-size validation was performed to
+evaluate D6 at the intended project scale.
+
+The validation uses:
+
+```text
+data/stub/processed/features_integration.parquet
+```
+
+This synthetic integration feature table was generated
+by the project's walkthrough notebook.
+
+Its recording metadata reflects the actual recording
+inventory and windowing structure.
+
+Its numerical feature values are synthetic.
+
+Therefore, the validation demonstrates software
+correctness and integration compatibility rather than
+physiological EEG findings.
+
+The input table contains:
+
+| Property | Verified value |
+|---|---:|
+| Participants | 20 |
+| Total windows | 14,134 |
+| Resting windows | 7,055 |
+| Auditory windows | 7,079 |
+| Metadata columns | 5 |
+| Numerical features | 170 |
+| Total columns | 175 |
+| Total numerical feature values | 2,402,780 |
+
+The input and output table dimensions are both:
+
+```text
+(14134, 175)
+```
+
+### Full-size validation execution
+
+If the synthetic integration feature table is not
+available, execute the project walkthrough notebook
+to generate it.
+
+Then run the validation from the repository root:
+
+```bash
+python -m scripts.validate_normalization
+```
+
+The validation script performs the following checks:
+
+1. Input feature-table structure and numerical integrity.
+2. Participant-specific resting reference estimation.
+3. Independent NumPy reference verification.
+4. Full-table normalisation.
+5. Metadata, shape, index, and input preservation.
+6. Independent verification of every transformed value.
+7. Post-normalisation resting mean and SD verification.
+8. Stimulation independence.
+9. Participant independence.
+10. Condition-label independence.
+11. Enabled and disabled configuration behaviour.
+12. Diagnostic CSV generation.
+
+The validation uses both absolute and relative numerical
+tolerances of 1e-10 for floating-point comparisons.
+
+The independence checks require exact equality of the
+relevant reference statistics.
+
+### Participant-level reference availability
+
+The full-size synthetic table contains resting and
+auditory windows for all 20 participants.
+
+| Participants | Resting windows per participant | Auditory windows per participant |
+|---|---:|---:|
+| 01–02 | 354 | 354 |
+| 03 | 354 | 353 |
+| 04–18 | 354 | 354 |
+| 19 | 352 | 354 |
+| 20 | 331 | 354 |
+
+Overall totals are:
+
+| Window category | Count |
+|---|---:|
+| Resting windows | 7,055 |
+| Auditory windows | 7,079 |
+| Total windows | 14,134 |
+
+The reduced window counts for participants 03, 19,
+and 20 are consistent with the shorter recording
+durations documented during D4.
+
+Every participant has an available resting reference.
+
+No participant or feature is excluded by D6.
+
+The number of available overlapping windows does not
+represent the number of independent observations.
+
+### Resting reference statistics
+
+The implementation calculates one resting mean and
+one resting population standard deviation for every
+participant-feature combination.
+
+The reference matrices both have dimensions:
+
+```text
+20 participants x 170 features
+```
+
+The resulting reference statistics are:
+
+| Metric | Verified value |
+|---|---:|
+| Resting means | 3,400 |
+| Resting standard deviations | 3,400 |
+| Total reference statistics | 6,800 |
+| Nonconstant reference combinations | 3,400 |
+| Constant reference combinations | 0 |
+| Minimum resting SD | 0.851940484008 |
+| Maximum resting SD | 1.12646710444 |
+| Zero-SD fallbacks required | 0 |
+
+All resting standard deviations are positive in the
+synthetic validation dataset.
+
+The minimum resting SD occurs among participant 05's
+features.
+
+The maximum resting SD occurs among participant 06's
+features.
+
+The observed reference variability reflects the
+synthetic feature-generation process.
+
+It must not be interpreted as measured physiological
+variability.
+
+### Independent mathematical verification
+
+The production implementation uses Pandas group-based
+mean and standard deviation calculations.
+
+The validation independently estimates reference
+statistics using NumPy:
+
+```python
+expected_means = np.mean(
+    rest_values,
+    axis=0,
+)
+
+expected_sd = np.std(
+    rest_values,
+    axis=0,
+    ddof=0,
+)
+```
+
+Every calculated resting reference is compared against
+the corresponding independent NumPy result.
+
+The complete normalisation transformation is also
+independently reproduced for every participant and
+every selected numerical feature.
+
+The observed maximum absolute errors are:
+
+| Comparison | Maximum absolute error |
+|---|---:|
+| Resting mean calculation | 5.551115123126e-17 |
+| Resting SD calculation | 1.110223024625e-15 |
+| Normalisation transformation | 3.552713678801e-15 |
+
+All errors are substantially below the absolute
+validation tolerance of 1e-10.
+
+The largest transformation error is approximately
+28,147 times smaller than that absolute tolerance.
+
+The remaining discrepancies are consistent with
+floating-point rounding.
+
+These results demonstrate numerical agreement between
+the production implementation and the independent
+validation calculation.
+
+### Full-table transformation results
+
+The complete synthetic feature table was transformed
+using the configuration-controlled D6 function.
+
+| Measurement | Verified result |
+|---|---:|
+| Input rows | 14,134 |
+| Output rows | 14,134 |
+| Input columns | 175 |
+| Output columns | 175 |
+| Numerical values transformed | 2,402,780 |
+| NaN values | 0 |
+| Infinite values | 0 |
+| Minimum normalised value | -5.230941 |
+| Maximum normalised value | 5.086768 |
+| Metadata preserved | Yes |
+| Index preserved | Yes |
+| Row order preserved | Yes |
+| Column order preserved | Yes |
+| Original input preserved | Yes |
+
+No numerical feature values were clipped.
+
+No participants, windows, or selected feature columns
+were removed.
+
+The transformation preserves the agreed feature-table
+structure for downstream integration.
+
+### Post-normalisation resting statistics
+
+For nonconstant reference combinations, the expected
+normalised resting mean is zero and the expected
+population standard deviation is one.
+
+The validation recalculates the resting statistics
+after normalisation.
+
+| Measurement | Maximum absolute deviation |
+|---|---:|
+| Normalised resting mean from zero | 6.335170931477e-17 |
+| Normalised resting SD from one | 1.332267629550e-15 |
+
+All 3,400 nonconstant subject-feature combinations
+satisfy the specified numerical tolerances.
+
+There were no constant resting features in this
+full-size synthetic table.
+
+Constant-reference behaviour was instead verified
+through dedicated automated unit tests.
+
+The residual deviations from the mathematical targets
+are consistent with floating-point rounding.
+
+### Full-size stimulation independence test
+
+The stimulation independence experiment deliberately
+modifies every auditory feature value.
+
+All 7,079 auditory windows are multiplied by 1,000.
+
+The resting observations are left unchanged.
+
+The resting reference statistics are recalculated
+using the modified table.
+
+| Measurement | Result |
+|---|---:|
+| Modified auditory windows | 7,079 |
+| Auditory feature multiplier | 1,000 |
+| Maximum resting mean change | 0.0 |
+| Maximum resting SD change | 0.0 |
+| Exact reference equality | PASS |
+
+All participant-specific resting reference statistics
+remain exactly unchanged.
+
+This verifies that auditory feature values do not
+contribute to the default resting reference estimation.
+
+### Full-size participant independence test
+
+The participant independence experiment deliberately
+modifies all feature values belonging to participant 20.
+
+Both resting and auditory features for that participant
+are multiplied by 1,000.
+
+The resting reference statistics are then recalculated.
+
+| Measurement | Result |
+|---|---:|
+| Modified participant | 20 |
+| Feature multiplier | 1,000 |
+| Other participants examined | 19 |
+| Maximum unaffected resting mean change | 0.0 |
+| Maximum unaffected resting SD change | 0.0 |
+| Exact unaffected reference equality | PASS |
+
+Participant 20's reference statistics change as expected.
+
+The resting means and standard deviations of all other
+participants remain exactly unchanged.
+
+This verifies that participant-specific reference
+statistics are calculated independently.
+
+### Full-size condition-label independence test
+
+The `condition` metadata values are replaced with
+an arbitrary common label.
+
+Resting reference statistics are then recalculated.
+
+The reference means and standard deviations remain
+exactly unchanged.
+
+The `experiment` and `subject` identifiers remain
+unchanged during this experiment.
+
+This confirms that the implementation does not use
+the `condition` column to estimate resting statistics.
+
+It does not establish unrestricted independence from
+experimental metadata or guarantee that all possible
+downstream evaluation protocols are leakage-free.
+
+### Configuration verification
+
+Both configuration modes were validated against the
+complete synthetic feature table.
+
+| Configuration | Verified behaviour |
+|---|---|
+| `rest_normalise: true` | Participant-specific resting normalisation applied |
+| `rest_normalise: false` | Independent copy of the original table returned |
+
+The disabled mode preserves all original feature values.
+
+The enabled mode transforms selected feature values
+relative to their respective resting references.
+
+Neither mode modifies the original input table.
+
+Both configuration checks passed.
+
+### Participant-level numerical diagnostics
+
+The following table summarises reference availability
+and numerical stability for all participants.
+
+| Participant | Rest windows | Auditory windows | Min. resting SD | Max. resting SD | Max. absolute normalised value |
+|---|---:|---:|---:|---:|---:|
+| 01 | 354 | 354 | 0.902975 | 1.121017 | 4.593905 |
+| 02 | 354 | 354 | 0.899653 | 1.111533 | 5.086768 |
+| 03 | 354 | 353 | 0.899870 | 1.079089 | 4.580243 |
+| 04 | 354 | 354 | 0.905082 | 1.080377 | 4.636750 |
+| 05 | 354 | 354 | 0.851940 | 1.083251 | 4.456776 |
+| 06 | 354 | 354 | 0.899750 | 1.126467 | 4.814104 |
+| 07 | 354 | 354 | 0.890716 | 1.092801 | 4.712873 |
+| 08 | 354 | 354 | 0.925496 | 1.084759 | 4.576914 |
+| 09 | 354 | 354 | 0.912567 | 1.092619 | 4.434023 |
+| 10 | 354 | 354 | 0.896639 | 1.098765 | 4.494435 |
+| 11 | 354 | 354 | 0.891332 | 1.104617 | 4.837286 |
+| 12 | 354 | 354 | 0.913997 | 1.082388 | 4.187859 |
+| 13 | 354 | 354 | 0.917183 | 1.090437 | 4.736439 |
+| 14 | 354 | 354 | 0.873049 | 1.096190 | 5.018862 |
+| 15 | 354 | 354 | 0.913313 | 1.115538 | 4.490883 |
+| 16 | 354 | 354 | 0.911485 | 1.094044 | 4.728131 |
+| 17 | 354 | 354 | 0.893324 | 1.088980 | 4.492871 |
+| 18 | 354 | 354 | 0.903272 | 1.108908 | 4.590814 |
+| 19 | 352 | 354 | 0.912765 | 1.100226 | 5.230941 |
+| 20 | 331 | 354 | 0.895360 | 1.118288 | 4.557177 |
+
+Participant 19 has the largest absolute normalised
+feature value.
+
+Participant 12 has the smallest participant-level
+maximum absolute normalised feature value.
+
+These observations describe synthetic features only.
+
+A large absolute normalised value is not automatically
+a numerical error, an EEG artifact, or a reason to
+remove an observation.
+
+No clipping, feature exclusion, or participant exclusion
+has been introduced based on these diagnostics.
+
+### Execution performance
+
+The following execution times were observed during
+the local full-size synthetic validation.
+
+| Operation | Observed time |
+|---|---:|
+| Resting reference calculation | 0.0208 s |
+| Full-table normalisation | 0.0367 s |
+| Complete validation procedure | 0.4897 s |
+| D6 automated unit tests | 0.50 s |
+| Complete project regression suite | 4.86 s |
+
+The measurements were obtained in the local development
+environment using Python 3.15.3.
+
+They are descriptive execution measurements rather than
+formal repeated performance benchmarks.
+
+Actual execution times depend on the machine,
+software versions, available memory, and input table.
+
+### Generated diagnostic tables
+
+The full-size validation generates three CSV files
+under:
+
+```text
+results/diagnostics/
+```
+
+| File | Rows | Purpose |
+|---|---:|---|
+| `normalization_reference_statistics.csv` | 3,400 | Participant-feature reference statistics |
+| `normalization_subject_summary.csv` | 20 | Participant-level diagnostic summary |
+| `normalization_validation_summary.csv` | 1 | Overall validation results |
+
+The original synthetic feature table is not overwritten.
+
+A separate full-size normalised Parquet file is not
+required for the diagnostic validation.
+
+This avoids unnecessary duplication of synthetic
+feature data.
+
+### Reference statistics CSV schema
+
+The reference statistics table contains one row for
+each participant-feature combination.
+
+| Column | Description |
+|---|---|
+| `subject` | Participant identifier |
+| `feature` | Feature name |
+| `feature_family` | Feature family |
+| `rest_windows` | Number of resting windows |
+| `auditory_windows` | Number of auditory windows |
+| `rest_mean_before` | Original resting mean |
+| `rest_sd_before` | Original resting population SD |
+| `rest_mean_after` | Normalised resting mean |
+| `rest_sd_after` | Normalised resting population SD |
+| `zero_sd_fallback` | Whether the zero-SD safeguard was required |
+| `absolute_mean_error` | Absolute deviation from the expected zero mean |
+| `absolute_sd_error` | Absolute deviation from the expected resting SD |
+
+The expected normalised resting SD is one for
+nonconstant features and zero for constant features.
+
+The table contains 3,400 rows and 12 columns.
+
+### Participant summary CSV schema
+
+The participant summary contains one row per participant.
+
+| Column | Description |
+|---|---|
+| `subject` | Participant identifier |
+| `total_windows` | Total participant windows |
+| `rest_windows` | Available resting windows |
+| `auditory_windows` | Available auditory windows |
+| `features` | Number of selected numerical features |
+| `zero_sd_fallbacks` | Number of constant resting feature references |
+| `minimum_rest_sd` | Smallest original resting SD |
+| `maximum_rest_sd` | Largest original resting SD |
+| `maximum_absolute_rest_mean` | Largest absolute normalised resting mean |
+| `maximum_rest_sd_error` | Largest normalised resting SD error |
+| `maximum_absolute_normalised_value` | Largest absolute transformed feature value |
+
+The table contains 20 rows and 11 columns.
+
+### Overall validation summary CSV
+
+The overall validation summary records:
+
+- Synthetic data identification.
+- Dataset dimensions and participant coverage.
+- Resting and auditory window counts.
+- Number of transformed numerical values.
+- Number of subject-feature references.
+- Zero-SD fallback count.
+- Minimum and maximum reference SDs.
+- Independent NumPy comparison errors.
+- Post-normalisation resting statistic errors.
+- Stimulation and participant independence results.
+- Condition-label independence result.
+- Metadata and input preservation results.
+- Configuration-switch verification.
+- NaN and infinite value counts.
+- Minimum and maximum normalised values.
+- Observed execution times.
+- Numerical validation tolerances.
+- Overall validation status.
+
+Scientific notation should be used when presenting
+very small floating-point errors.
+
+Ordinary DataFrame display formatting may show these
+values as 0.0 even though the underlying errors are
+small nonzero numbers.
+
+The exact zero changes observed during the independence
+experiments are distinct from these rounding errors.
+
+### Scientific visualisations
+
+The D6 visualisation script generates reproducible
+figures using the diagnostic CSV files.
+
+Execute:
+
+```bash
+python -m scripts.visualize_normalization
+```
+
+The figures are saved under:
+
+```text
+results/figures/normalization/
+```
+
+All five figures include a disclaimer identifying
+the feature values as synthetic.
+
+The figures demonstrate software validation and
+must not be interpreted as physiological EEG results.
+
+#### Figure 01 — Reference window availability
+
+```text
+01_reference_window_counts.png
+```
+
+This figure compares the number of resting and auditory
+windows available for each participant.
+
+It demonstrates that all 20 participants have an
+available resting reference.
+
+Participants 19 and 20 have fewer resting windows
+because of the shorter recordings documented during D4.
+
+Participant 03 has one fewer auditory window.
+
+No participants are excluded.
+
+The figure describes reference availability rather
+than statistical independence or reference adequacy
+for physiological inference.
+
+#### Figure 02 — Resting statistics before and after normalisation
+
+```text
+02_reference_statistics_before_after.png
+```
+
+This figure contains four panels:
+
+1. Resting means before normalisation.
+2. Resting means after normalisation.
+3. Resting standard deviations before normalisation.
+4. Resting SD deviations after normalisation.
+
+The original resting means vary around zero.
+
+After normalisation, the remaining mean deviations
+are approximately on the 1e-17 scale.
+
+The original resting SDs vary around one.
+
+After normalisation, the remaining SD deviations
+are approximately on the 1e-15 scale.
+
+The horizontal axes of the before-and-after panels
+use different numerical scales.
+
+These scales must be considered when interpreting
+the apparent distribution widths.
+
+The discrete values in the post-normalisation
+SD-error histogram are consistent with floating-point
+rounding near one.
+
+This figure demonstrates the intended mathematical
+centering and standardisation behaviour.
+
+It does not demonstrate that the original physiological
+feature distributions become Gaussian.
+
+#### Figure 03 — Independent mathematical verification
+
+```text
+03_numerical_accuracy.png
+```
+
+This figure presents the maximum absolute errors
+from the independent NumPy comparisons and
+post-normalisation reference checks.
+
+A logarithmic horizontal axis is used because
+the observed errors span several numerical scales.
+
+The absolute validation tolerance of 1e-10 is
+displayed as a reference line.
+
+All observed errors are substantially below that
+reference line.
+
+The largest observed error is approximately
+3.5527e-15.
+
+This figure provides evidence of numerical agreement
+between the production implementation and the
+independent reference calculation.
+
+#### Figure 04 — Resting reference independence
+
+```text
+04_reference_independence.png
+```
+
+This figure visualises the two mandatory D6
+independence experiments.
+
+The first panel shows the reference changes after
+all auditory features are multiplied by 1,000.
+
+The second panel shows the reference changes in
+participants 01–19 after all participant 20
+features are multiplied by 1,000.
+
+Both experiments produce exactly zero changes
+in the relevant resting means and standard deviations.
+
+This figure directly supports the official D6
+independence acceptance criteria.
+
+It does not establish that every downstream
+evaluation protocol is free from leakage.
+
+#### Figure 05 — Participant-level diagnostics
+
+```text
+05_subject_diagnostics.png
+```
+
+This figure contains three panels:
+
+1. Minimum and maximum resting SDs across the
+   170 features for each participant.
+
+2. Maximum absolute normalised feature value
+   for each participant.
+
+3. Maximum absolute normalised resting mean and
+   resting SD errors for each participant.
+
+No zero-SD reference combinations are present
+in the full-size synthetic table.
+
+Participant 19 has the largest absolute
+normalised feature value.
+
+All participants satisfy the expected numerical
+resting reference properties.
+
+The observed feature magnitudes must not be
+interpreted as physiological abnormalities.
+
+### Scientific figure review
+
+All five generated figures were visually reviewed
+against the terminal validation results.
+
+The review examined:
+
+- Numerical consistency.
+- Appropriate axis scales.
+- Correct scientific notation.
+- Participant coverage.
+- Reference-statistic interpretation.
+- Independence-test interpretation.
+- Titles, legends, and axis labels.
+- Synthetic-data disclaimers.
+
+No scientific or mathematical discrepancies
+were identified.
+
+Minor cosmetic issues include slight overlap
+between some legends and plotted data, and
+one numerical annotation near a plotting boundary.
+
+These issues do not prevent interpretation.
+
+The figures were retained without introducing
+unnecessary changes to the visualisation implementation.
+
+For concise reporting, the recommended figures are:
+
+| Figure | Recommended placement |
+|---|---|
+| Reference window availability | Appendix |
+| Before-and-after statistics | Main methodology section |
+| Independent mathematical verification | Technical validation section |
+| Reference independence | Main methodology or validation section |
+| Participant-level diagnostics | Appendix |
+
+Figures 02 and 04 are particularly relevant to
+the methodological explanation and official
+D6 acceptance requirements.
+
+### Generated output inventory
+
+The complete D6 diagnostic output structure is:
+
+```text
+results/
+├── diagnostics/
+│   ├── normalization_reference_statistics.csv
+│   ├── normalization_subject_summary.csv
+│   └── normalization_validation_summary.csv
+└── figures/
+    └── normalization/
+        ├── 01_reference_window_counts.png
+        ├── 02_reference_statistics_before_after.png
+        ├── 03_numerical_accuracy.png
+        ├── 04_reference_independence.png
+        └── 05_subject_diagnostics.png
+```
+
+The output inventory consists of three diagnostic
+CSV files and five PNG figures.
+
+These outputs are reproducible through the
+committed source scripts.
+
+Generated diagnostic data and normalisation
+figures are excluded from Git.
+
+The D6-specific figure exclusion rule is:
+
+```gitignore
+# D6 generated normalisation figures
+/results/figures/normalization/
+```
+
+The source code, tests, configuration, and
+documentation are maintained in the repository.
+
+### Complete D6 execution sequence
+
+From the repository root, with the project
+environment activated:
+
+```bash
+python -m py_compile \
+    src/preprocess/normalization.py \
+    tests/test_normalization.py \
+    scripts/validate_normalization.py \
+    scripts/visualize_normalization.py
+```
+
+Run the D6 unit tests:
+
+```bash
+python -m pytest tests/test_normalization.py -v
+```
+
+Run the complete project regression suite:
+
+```bash
+python -m pytest -v
+```
+
+Ensure the synthetic integration feature table
+generated by the walkthrough notebook is available.
+
+Execute the full-size validation:
+
+```bash
+python -m scripts.validate_normalization
+```
+
+Generate the diagnostic figures:
+
+```bash
+python -m scripts.visualize_normalization
+```
+
+Inspect the generated diagnostic tables:
+
+```bash
+ls -lh results/diagnostics/normalization*
+```
+
+Inspect the generated figures:
+
+```bash
+ls -lh results/figures/normalization/
+```
+
+The visualisation script requires the diagnostic
+CSV files generated by the validation script.
+
+Syntax compilation alone does not execute the
+validation or generate diagnostic outputs.
+
+### Inspecting the validation summary
+
+The overall validation summary can be examined
+using Pandas.
+
+```python
+import pandas as pd
+
+summary = pd.read_csv(
+    "results/diagnostics/"
+    "normalization_validation_summary.csv"
+)
+
+with pd.option_context(
+    "display.float_format",
+    lambda value: f"{value:.12g}",
+):
+    print(summary.T.to_string(header=False))
+```
+
+Scientific notation preserves the interpretation
+of the small numerical errors and validation tolerances.
+
+### Scientific limitations
+
+The following limitations must be considered when
+interpreting the D6 results.
+
+1. The full-size feature-table validation uses
+   synthetic numerical features rather than
+   extracted physiological EEG features.
+
+2. The recording metadata reflects the actual
+   recording inventory and windowing structure,
+   but this does not make the feature values
+   physiological measurements.
+
+3. Successful resting mean centering and
+   standardisation do not establish improved
+   classification accuracy.
+
+4. Resting windows overlap and are not independent
+   physiological observations.
+
+5. Resting reference statistics pool available
+   EX01 and EX02 windows with equal window weighting.
+
+6. Different recording durations can produce
+   different contributions to the pooled reference.
+
+7. The resting EEG may contain artifacts or
+   transient disturbances that influence the
+   reference mean and standard deviation.
+
+8. Resting-state normalisation does not automatically
+   remove artifacts or guarantee robust feature
+   distributions.
+
+9. Exactly zero resting SDs are handled using
+   a denominator of 1.0.
+
+   This produces centred values rather than genuine
+   unit-variance z-scores.
+
+10. Very small nonzero resting SDs may amplify
+    deviations from the reference.
+
+    This behaviour requires assessment using
+    actual extracted EEG features.
+
+11. D6 normalisation changes the interpretation
+    of features from absolute measurements to
+    deviations relative to resting references.
+
+    For example, normalised relative-power or
+    connectivity features are not required to
+    remain within their original numerical bounds.
+
+12. Participant-specific calibration for held-out
+    participants assumes their resting recordings
+    are available independently of the auditory
+    evaluation observations.
+
+13. A fully uncalibrated held-out participant
+    cannot be normalised using the current
+    participant-specific method.
+
+14. The resting-state control and drift experiments
+    require separate calibration considerations.
+
+15. Condition-label independence and participant
+    independence do not independently establish
+    the absence of all downstream evaluation leakage.
+
+16. No additional continuous-signal baseline
+    removal was introduced during D6.
+
+17. No stimulus-locked ERP analysis or ERP
+    component extraction was performed.
+
+18. Validation using actual extracted EEG features
+    remains pending the BME feature implementation.
+
+19. Automatic production pipeline integration
+    remains pending D8.
+
+20. Observed execution times are descriptive
+    measurements from the local development
+    environment rather than formal benchmarks.
+
+### Implications for feature extraction and classification
+
+The D6 module supports the agreed feature-table
+structure without requiring modifications to the
+feature extraction algorithms.
+
+The BME feature implementation should provide
+the complete feature table, including resting
+and auditory observations.
+
+All selected numerical features must contain
+finite values.
+
+Reference statistics should be investigated
+again using the actual extracted EEG features.
+
+Particular attention should be given to:
+
+- Constant resting features.
+- Very small resting standard deviations.
+- Large normalised feature magnitudes.
+- Residual signal artifacts.
+- Differences between resting and auditory
+  feature distributions.
+- Correct resting experiment identifiers.
+
+The CS-2 evaluation implementation should retain
+training-fold-only scaling and feature selection.
+
+D6 does not replace these machine-learning
+safeguards.
+
+The MAT experimental evaluation should use
+the configuration switch to compare normalised
+and non-normalised feature representations.
+
+The resting calibration assumptions must remain
+consistent across comparable auditory classification
+experiments.
+
+Synthetic validation results should not be used
+as evidence of physiological effects or classifier
+performance improvements.
+
+### Baseline implementation decision
+
+The D6 implementation retains the existing
+signal-processing configuration.
+
+| Component | Decision |
+|---|---|
+| D2 dataset loading | Unchanged |
+| D3 continuous EEG preprocessing | Unchanged |
+| D4 windowing | Unchanged |
+| D5 signal quality assessment | Unchanged |
+| D6 resting reference | EX01 and EX02 |
+| Reference weighting | Equal weight per resting window |
+| Reference SD | Population SD, ddof=0 |
+| Normalisation default | Enabled |
+| Zero-SD handling | Denominator fallback of 1.0 |
+| Feature clipping | Not introduced |
+| Automatic feature exclusion | Not introduced |
+| Automatic participant exclusion | Not introduced |
+| Classifier-level scaling | Retained |
+| Additional signal baseline removal | Deferred pending clarification |
+| ERP analysis | Not performed |
+| Optional EMD | Separate D7 implementation |
+| Production pipeline integration | Pending D8 |
+
+No existing D2–D5 processing functions or
+E1–E3 evaluation functions were modified
+during D6.
+
+### Final D6 validation summary
+
+| Deliverable | Verified result |
+|---|---:|
+| Participants validated | 20/20 |
+| Total synthetic windows | 14,134 |
+| Resting windows | 7,055 |
+| Auditory windows | 7,079 |
+| Numerical features | 170 |
+| Subject-feature combinations | 3,400 |
+| Resting means calculated | 3,400 |
+| Resting SDs calculated | 3,400 |
+| Numerical feature values transformed | 2,402,780 |
+| Constant resting references | 0 |
+| Zero-SD fallbacks required | 0 |
+| NaN outputs | 0 |
+| Infinite outputs | 0 |
+| Maximum independent transformation error | 3.552713678801e-15 |
+| Maximum normalised resting mean error | 6.335170931477e-17 |
+| Maximum normalised resting SD error | 1.332267629550e-15 |
+| Stimulation-induced reference changes | Exactly 0 |
+| Other-participant reference changes | Exactly 0 |
+| Condition-label independence | PASS |
+| Enabled configuration mode | PASS |
+| Disabled configuration mode | PASS |
+| Metadata preservation | PASS |
+| Original input preservation | PASS |
+| D6 unit tests passed | 61/61 |
+| Dedicated acceptance tests passed | 4/4 |
+| Complete project regression tests passed | 189/189 |
+| Known cross-validation warnings | 2 |
+| Full-size validation | PASS |
+| Diagnostic CSV files generated | 3 |
+| Scientific figures generated | 5 |
+| Scientific figures reviewed | 5/5 |
+| Participants excluded | 0 |
+| Features excluded | 0 |
+
+Both official D6 independence acceptance requirements
+have been satisfied.
+
+Changing auditory stimulation feature values leaves
+the resting reference statistics unchanged.
+
+Changing one participant's feature values leaves
+other participants' resting reference statistics
+unchanged.
+
+The implementation is configurable and supports
+enabled and disabled normalisation experiments.
+
+The agreed B3 feature-table structure is preserved.
+
+The D6 implementation and full-size synthetic
+software validation are complete.
+
+Validation using actual physiological EEG features
+and automatic production pipeline integration
+remain subsequent project activities.

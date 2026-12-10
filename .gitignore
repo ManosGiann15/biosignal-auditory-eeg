@@ -22,3 +22,6 @@ docs/slides/
 prompts/
 
 /results/figures/quality/
+
+# D6 generated normalisation figures
+/results/figures/normalization/

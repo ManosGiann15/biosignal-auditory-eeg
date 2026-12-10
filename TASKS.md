@@ -136,7 +136,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: D2, D3 · Waiting on you: D10 · Milestone: full pipeline</sub>
 
-- [ ] **D6 · Per-subject rest normalisation** (3 h) ⛔
+- [x] **D6 · Per-subject rest normalisation** (3 h) ⛔
 
   People's brains differ a lot. Express each feature **relative to the same person's resting EEG**.
 
