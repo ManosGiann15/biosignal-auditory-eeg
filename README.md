@@ -518,7 +518,7 @@ Recording truncation and windowing are implemented separately
 in D4, after the preprocessing stage.
 Systematic signal quality assessment is deferred to D5.
 Resting-state feature normalization is deferred to D6.
-Optional EMD preprocessing is deferred to D7.
+Optional EMD preprocessing is implemented in D7 and remains disabled by default. See the D7 section for implementation details and scientific validation.
 
 
 ## EEG windowing and duration cap (D4)
@@ -4250,3 +4250,2477 @@ software validation are complete.
 Validation using actual physiological EEG features
 and automatic production pipeline integration
 remain subsequent project activities.
+
+---
+
+## Optional empirical mode decomposition (D7)
+
+### Objective
+
+Task D7 implements optional empirical mode decomposition
+(EMD) independently on each of the four EEG channels.
+
+EMD is a data-adaptive decomposition technique that represents
+a signal using oscillatory intrinsic mode functions (IMFs)
+and a residual component.
+
+The assignment proposes EMD as a possible additional
+signal-cleaning procedure.
+
+The objectives of D7 are to:
+
+- Implement independent per-channel EMD.
+- Verify mathematical reconstruction of the original signal.
+- Support configurable IMF removal.
+- Preserve signal dimensions and channel ordering.
+- Preserve the residual component.
+- Keep EMD disabled in the default preprocessing configuration.
+- Investigate the consequences of first-IMF removal using
+  controlled synthetic signals.
+- Quantify signal modification across all real EEG recordings.
+- Measure computational cost across the complete dataset.
+- Provide a reproducible experimental condition for M6.
+
+EMD is treated as an optional signal-processing ablation,
+not as an established physiological artifact-removal method.
+
+### Implementation
+
+The following files implement and validate D7.
+
+| File | Responsibility |
+|---|---|
+| `src/preprocess/emd.py` | Channel decomposition, configurable reconstruction and independent four-channel processing |
+| `src/preprocess/pipeline.py` | Optional EMD integration into D3 preprocessing |
+| `tests/test_emd.py` | Automated mathematical, functional and integration tests |
+| `scripts/validate_emd_synthetic.py` | Controlled synthetic scientific validation |
+| `scripts/validate_emd.py` | Complete real EEG validation and runtime benchmark |
+| `scripts/visualize_emd.py` | Reproducible scientific figures and selected case studies |
+| `configs/default.yaml` | Existing EMD configuration |
+| `.gitignore` | Exclusion of generated D7 scientific figures |
+
+The implementation uses the existing `EMD-signal` dependency,
+imported through the `PyEMD` Python namespace.
+
+No additional third-party dependencies were introduced.
+
+### Position within the preprocessing pipeline
+
+EMD is applied after conventional D3 filtering and before
+D4 duration truncation and windowing.
+
+The processing sequence is:
+
+```text
+D2: Load continuous EEG recording
+                |
+                v
+Validate signal and sampling frequency
+                |
+                v
+Resample to target frequency
+                |
+                v
+Linear detrending
+                |
+                v
+50 Hz notch filtering
+                |
+                v
+1-45 Hz Butterworth bandpass filtering
+                |
+                v
+Optional D7 EMD
+                |
+                v
+Validate processed signal
+                |
+                v
+D4: Duration cap and windowing
+                |
+                v
+BME feature extraction
+                |
+                v
+D6: Optional resting-state feature normalisation
+                |
+                v
+Subject-wise classification and evaluation
+```
+
+When EMD is disabled, the existing D3 processing sequence
+is preserved.
+
+When EMD is enabled, decomposition is performed on the
+complete conventionally filtered recording.
+
+The D4 duration cap is not applied before EMD.
+
+Consequently, samples occurring after the eventual duration
+cap can influence the decomposition of samples retained for
+feature extraction.
+
+This is consistent with the current continuous-recording
+preprocessing design, but must be considered when interpreting
+temporal independence or online applicability.
+
+No information is shared between different recordings or
+channels during EMD decomposition.
+
+### Mathematical formulation
+
+Let a conventionally preprocessed EEG channel be represented
+by the discrete signal \(x[n]\).
+
+Standard EMD decomposes the signal into \(K\) intrinsic mode
+functions and a residual component:
+
+\[
+x[n] \approx \sum_{k=1}^{K} c_k[n] + r[n].
+\]
+
+Here:
+
+- \(c_k[n]\) is the kth intrinsic mode function.
+- \(K\) is the number of extracted IMFs.
+- \(r[n]\) is the residual component.
+- \(n\) denotes the sample index.
+
+The number of IMFs is determined by the decomposition
+algorithm and the properties of the input signal.
+
+A fixed number of IMFs is not imposed.
+
+For a configured set of removal indices \(D\), the
+reconstructed signal is:
+
+\[
+\hat{x}[n] =
+r[n] + \sum_{k \notin D} c_k[n].
+\]
+
+In this mathematical expression, IMF numbering is one-based.
+In the Python implementation and YAML configuration,
+IMF indices are zero-based.
+
+For example, the configuration:
+
+```yaml
+drop_imfs: [0]
+```
+
+removes the first extracted IMF, corresponding to \(c_1[n]\).
+
+The reconstruction is therefore:
+
+\[
+\hat{x}[n] =
+r[n] + \sum_{k=2}^{K} c_k[n].
+\]
+
+Equivalently, within floating-point numerical precision:
+
+\[
+\hat{x}[n] \approx x[n] - c_1[n].
+\]
+
+The residual component is always retained.
+
+An empty removal list reconstructs all extracted components
+and the residual.
+
+### Public function interfaces
+
+The EMD implementation exposes three functions.
+
+```python
+decompose_channel(channel)
+```
+
+Input:
+
+- One-dimensional real numerical channel.
+- Shape `(n_samples,)`.
+- At least two samples.
+- Finite values.
+
+Returns:
+
+```python
+imfs, residue
+```
+
+Output dimensions:
+
+- IMFs: `(n_imfs, n_samples)`.
+- Residue: `(n_samples,)`.
+
+The IMF count is determined dynamically.
+
+A separate EMD instance is constructed for each channel.
+
+The implementation uses `get_imfs_and_residue()` to
+retrieve oscillatory components separately from the residue.
+
+This prevents the residue from being accidentally treated
+as a removable IMF.
+
+```python
+reconstruct_channel(imfs, residue, drop_imfs)
+```
+
+This function reconstructs the signal while excluding
+the requested zero-based IMF indices.
+
+The residual component is always preserved.
+
+Unavailable IMF indices are ignored.
+
+Input components are not modified.
+
+```python
+apply_emd(signal, drop_imfs)
+```
+
+Input:
+
+- Four-channel EEG signal.
+- Shape `(4, n_samples)`.
+- Channel order T7, F8, Cz and P4.
+- Configured zero-based IMF removal indices.
+
+Output:
+
+- Reconstructed four-channel EEG signal.
+- Same shape and channel order as the input.
+- Floating-point numerical values.
+
+The existing preprocessing function remains:
+
+```python
+preprocess(signal, fs, config)
+```
+
+Its return contract remains:
+
+```python
+cleaned, new_fs
+```
+
+No existing B2 public function signature was changed.
+
+### Independent channel processing
+
+The four EEG channels are processed independently.
+
+```text
+T7 -> EMD -> configured reconstruction -> T7
+F8 -> EMD -> configured reconstruction -> F8
+Cz -> EMD -> configured reconstruction -> Cz
+P4 -> EMD -> configured reconstruction -> P4
+```
+
+The decomposition of one channel does not use numerical
+information from another channel.
+
+Different channels may produce different numbers of IMFs.
+
+This is independently verified by an automated test that
+modifies F8 while requiring the reconstructed T7, Cz and P4
+signals to remain exactly unchanged.
+
+Independent processing does not guarantee preservation of
+cross-channel relationships.
+
+Connectivity features may change because the reconstructed
+channel waveforms have changed.
+
+### Input validation and edge cases
+
+The implementation validates array dimensions, sample counts,
+numerical types, finite values and removal indices.
+
+| Situation | Behaviour |
+|---|---|
+| Constant signal | Returned entirely as residue |
+| Monotonically increasing signal | Returned entirely as residue |
+| Monotonically decreasing signal | Returned entirely as residue |
+| Two-sample channel | Supported by the core EMD interface |
+| Empty removal list | All IMFs and residue reconstructed |
+| All available IMFs removed | Residue returned |
+| Unavailable IMF index | Ignored |
+| Negative IMF index | Rejected |
+| Duplicate IMF index | Rejected |
+| Noninteger IMF index | Rejected |
+| Boolean IMF index | Rejected |
+| NaN or infinite input | Rejected |
+| Complex numerical input | Rejected |
+| Nonnumerical input | Rejected |
+| Incorrect channel dimensions | Rejected |
+| Mismatched IMF and residue lengths | Rejected |
+| Nonfinite reconstruction | Rejected |
+
+The constant and monotonic signal shortcut avoids unnecessary
+decomposition when no oscillatory extrema are present.
+
+The minimum supported core EMD channel length does not imply
+that every conventional D3 filter supports such a short signal.
+
+The original input arrays and configuration are preserved.
+
+### Configuration
+
+The existing configuration in `configs/default.yaml` is:
+
+```yaml
+preprocess:
+  max_duration_s: 120
+  target_fs: 200
+  notch_hz: 50
+  notch_q: 30
+  bandpass_hz: [1, 45]
+  filter_order: 4
+  emd:
+    enabled: false
+    drop_imfs: [0]
+```
+
+The EMD configuration schema was already defined at kickoff.
+
+D7 implements the existing configuration without changing
+its structure.
+
+| Configuration | Meaning |
+|---|---|
+| `enabled: false` | Bypass EMD completely |
+| `enabled: true` | Apply independent per-channel EMD |
+| `drop_imfs: []` | Reconstruct all IMFs and residue |
+| `drop_imfs: [0]` | Remove the first IMF |
+| `drop_imfs: [0, 1]` | Remove the first two available IMFs |
+| `drop_imfs: [2]` | Remove the third IMF if available |
+
+Only Boolean values are accepted for the enabled switch.
+
+String values such as `"false"` and integer values such as
+`1` are rejected.
+
+The removal list is validated when the EMD operation
+is invoked.
+
+The EMD dependency is imported by the preprocessing pipeline
+only when the optional stage is enabled.
+
+### Configuration-controlled usage
+
+The default preprocessing workflow remains unchanged.
+
+```python
+from copy import deepcopy
+
+import yaml
+
+from src.data.loader import list_recordings, load_signal
+from src.preprocess.pipeline import preprocess
+
+with open("configs/default.yaml", encoding="utf-8") as file:
+    config = yaml.safe_load(file)
+
+recordings = list_recordings(config["paths"]["raw"])
+
+signal = load_signal(recordings.iloc[0]["path"])
+
+baseline, fs_baseline = preprocess(
+    signal,
+    200,
+    config,
+)
+
+emd_config = deepcopy(config)
+
+emd_config["preprocess"]["emd"]["enabled"] = True
+
+emd_config["preprocess"]["emd"]["drop_imfs"] = [0]
+
+emd_signal, fs_emd = preprocess(
+    signal,
+    200,
+    emd_config,
+)
+
+assert baseline.shape == emd_signal.shape
+
+assert fs_baseline == fs_emd
+```
+
+The original default configuration remains disabled.
+
+An independent configuration copy should be used for
+experimental EMD processing.
+
+### Direct decomposition example
+
+The decomposition functions may also be used for
+scientific diagnostics independently of the complete pipeline.
+
+```python
+import numpy as np
+
+from src.preprocess.emd import (
+    decompose_channel,
+    reconstruct_channel,
+)
+
+fs = 200
+
+t = np.arange(800) / fs
+
+channel = (
+    2 * np.sin(2 * np.pi * 40 * t)
+    + 5 * np.sin(2 * np.pi * 10 * t)
+    + 3 * np.sin(2 * np.pi * 3 * t)
+)
+
+imfs, residue = decompose_channel(channel)
+
+complete = reconstruct_channel(
+    imfs,
+    residue,
+    [],
+)
+
+np.testing.assert_allclose(
+    complete,
+    channel,
+    atol=1e-10,
+    rtol=1e-10,
+)
+
+modified = reconstruct_channel(
+    imfs,
+    residue,
+    [0],
+)
+
+print(imfs.shape)
+print(residue.shape)
+print(modified.shape)
+```
+
+### Initial mathematical verification
+
+The first controlled implementation check used a four-second
+synthetic signal sampled at 200 Hz.
+
+The signal contained three sinusoidal components:
+
+| Frequency | Amplitude |
+|---|---:|
+| 3 Hz | 3 µV |
+| 10 Hz | 5 µV |
+| 40 Hz | 2 µV |
+
+The initial decomposition produced five IMFs.
+
+| Measurement | Result |
+|---|---:|
+| Samples | 800 |
+| Extracted IMFs | 5 |
+| IMF matrix shape | `(5, 800)` |
+| Residue shape | `(800,)` |
+| Maximum full reconstruction error | 5.551115123125783e-17 |
+| Original signal SD | 4.358899 µV |
+| After-EMD SD | 4.120602 µV |
+| Removed IMF RMS | 1.411447 µV |
+
+The theoretical RMS of the 40 Hz sinusoidal component was
+approximately 1.414214 µV.
+
+The similar measured first-IMF RMS motivated subsequent
+frequency-domain investigation.
+
+RMS similarity alone does not establish exact separation
+of the known oscillatory components.
+
+### Pipeline integration verification
+
+A separate integration experiment compared:
+
+1. Independently executed D3 conventional preprocessing.
+2. The preprocessing pipeline with EMD disabled.
+3. The pipeline with EMD enabled and no IMF removal.
+4. The pipeline with EMD enabled and first-IMF removal.
+
+The following results were observed for the tested
+synthetic four-channel signal.
+
+| Requirement | Result |
+|---|---|
+| Disabled EMD versus independent D3 reference | Exact equality |
+| Enabled EMD without component removal | Complete reconstruction |
+| Maximum complete reconstruction error | 0.0 |
+| Enabled first-IMF removal versus direct EMD function | Exact equality |
+| Signal dimensions | `(4, 800)` |
+| Sampling frequency | 200 Hz |
+| Invalid configuration rejection | PASS |
+| Original signal preservation | PASS |
+| Original configuration preservation | PASS |
+
+These checks establish that the optional processing stage
+is integrated at the intended location.
+
+### Automated unit tests
+
+The dedicated test suite is:
+
+```text
+tests/test_emd.py
+```
+
+Run the complete D7 test suite:
+
+```bash
+python -m pytest tests/test_emd.py -v
+```
+
+The suite contains 83 collected test cases.
+
+| Test category | Cases |
+|---|---:|
+| Decomposition | 6 |
+| Reconstruction | 10 |
+| Edge cases | 8 |
+| Independent four-channel processing | 6 |
+| Input and numerical validation | 40 |
+| Configuration and pipeline integration | 13 |
+| Total | 83 |
+
+All 83 cases passed.
+
+The tests use deterministic synthetic signals and do not
+require access to the external EEG dataset.
+
+The number of IMFs returned by the library is not hardcoded
+for general decomposition tests.
+
+### Selected acceptance and integration tests
+
+The following eight cases were also executed separately:
+
+```bash
+python -m pytest -v \
+    tests/test_emd.py::test_imfs_plus_residue_rebuild_input \
+    tests/test_emd.py::test_channel_independence \
+    tests/test_emd.py::test_emd_disabled_by_default \
+    tests/test_emd.py::test_emd_disabled_preserves_d3_baseline \
+    tests/test_emd.py::test_disabled_pipeline_does_not_call_emd \
+    tests/test_emd.py::test_emd_enabled_without_removal \
+    tests/test_emd.py::test_emd_enabled_with_first_imf_removal \
+    tests/test_emd.py::test_emd_pipeline_uses_configured_indices
+```
+
+All eight selected cases passed.
+
+These cases are included within the 83-case dedicated suite,
+rather than being additional independent test cases.
+
+The mandatory D7 mathematical acceptance test verifies:
+
+\[
+x[n] \approx \sum_{k=1}^{K} c_k[n] + r[n].
+\]
+
+The numerical tolerances are:
+
+- Absolute tolerance: `1e-10`.
+- Relative tolerance: `1e-10`.
+
+### Complete project regression testing
+
+The complete local regression suite was executed after
+implementation, integration, synthetic validation,
+real EEG validation and figure generation.
+
+```bash
+python -m pytest -q
+```
+
+Final verified test inventory during D7 validation:
+
+| Project component | Passing tests |
+|---|---:|
+| D2 dataset loading | 9 |
+| D3 preprocessing | 15 |
+| D4 windowing | 39 |
+| D5 signal quality | 38 |
+| D6 resting-state normalisation | 61 |
+| D7 EMD | 83 |
+| E1-E3 evaluation and models | 27 |
+| Total | 272 |
+
+All 272 tests passed.
+
+The two previously observed KFold warnings remain associated
+with intentional evaluation leakage-detection tests.
+
+No new regression failures were introduced.
+
+### Controlled synthetic scientific validation
+
+Mathematical correctness does not demonstrate scientific
+effectiveness.
+
+Five synthetic scenarios were constructed to investigate
+the consequences of removing the first IMF.
+
+The synthetic experiments use known clean references.
+
+Both the reference signal and observed signal are processed
+using conventional D3 filtering before comparison.
+
+This isolates the incremental consequences of D7 relative
+to the existing preprocessing baseline.
+
+The validation script is:
+
+```text
+scripts/validate_emd_synthetic.py
+```
+
+Execute:
+
+```bash
+python -m scripts.validate_emd_synthetic
+```
+
+### Synthetic experimental settings
+
+| Parameter | Value |
+|---|---|
+| Sampling frequency | 200 Hz |
+| Duration per experiment | 120 seconds |
+| Samples per experiment | 24,000 |
+| Number of experiments | 5 |
+| Total decomposed samples | 120,000 |
+| Random seed | 42 |
+| Decomposition | Standard PyEMD |
+| Baseline | Conventional D3 preprocessing |
+| Experimental condition | D3 + EMD, removal indices `[0]` |
+| Mathematical control | Complete IMF and residue reconstruction |
+| Absolute tolerance | 1e-10 |
+| Relative tolerance | 1e-10 |
+| Boundary interval | First and last 2 seconds |
+| Signal amplitude units | µV |
+
+The synthetic scenarios are deterministic exploratory
+experiments.
+
+They are not a comprehensive statistical assessment
+of EMD performance.
+
+### Experiment A: Known frequency separation
+
+The clean reference contains:
+
+- 3 Hz oscillation with amplitude 3 µV.
+- 10 Hz oscillation with amplitude 5 µV.
+
+The observed signal also contains a 40 Hz oscillation
+with amplitude 2 µV.
+
+The 40 Hz component is explicitly designated as unwanted
+for this controlled experiment.
+
+This designation does not imply that actual physiological
+40 Hz EEG activity is unwanted.
+
+The experiment assesses whether EMD can separate
+the known fast oscillatory component from the desired
+slower components.
+
+### Experiment B: Continuous muscle-like interference
+
+The clean reference contains:
+
+- 3 Hz oscillation with amplitude 3 µV.
+- 10 Hz oscillation with amplitude 5 µV.
+- 18 Hz oscillation with amplitude 1.5 µV.
+
+The disturbance is generated from reproducible Gaussian
+noise filtered to 25-45 Hz.
+
+Its RMS is scaled to 4 µV before conventional preprocessing.
+
+This is a simplified band-limited interference model.
+
+It does not reproduce the full characteristics of
+physiological electromyographic activity.
+
+### Experiment C: Transient disturbance
+
+The clean reference contains 5 Hz and 10 Hz oscillations.
+
+A tapered 40 Hz burst is introduced between 45 and
+50 seconds.
+
+The maximum disturbance amplitude is 12 µV.
+
+A Tukey envelope is used to introduce and terminate
+the disturbance smoothly.
+
+Reference errors are measured:
+
+- Across the complete recording.
+- Inside the five-second disturbance.
+- Outside the disturbance and one-second guard intervals.
+
+The outside-burst calculation excludes 44-51 seconds.
+
+This experiment investigates whether removing an entire
+IMF globally damages previously unaffected signal regions.
+
+### Experiment D: Legitimate beta and gamma activity
+
+The clean signal contains four deliberately desired
+oscillatory components.
+
+| Frequency | Project band | Amplitude |
+|---|---|---:|
+| 3 Hz | Delta | 2 µV |
+| 10 Hz | Alpha | 4 µV |
+| 20 Hz | Beta | 3 µV |
+| 38 Hz | Gamma | 2.5 µV |
+
+No disturbance is added.
+
+This experiment serves as a negative control for the
+assumption that the first IMF represents unwanted activity.
+
+Any departure from the conventionally filtered reference
+represents additional signal modification rather than
+recovery from an introduced disturbance.
+
+### Experiment E: Boundary effects
+
+The clean reference contains 6.3 Hz and 11.7 Hz
+oscillations with nonzero phases.
+
+The observed signal additionally contains a 39.3 Hz
+oscillation designated as unwanted.
+
+The noninteger frequencies and nonzero phases define
+a controlled scenario for examining boundary effects.
+All three frequencies complete an integer number of
+cycles over the 120-second experimental duration.
+
+The first and last two seconds form the boundary region.
+
+The remaining 116 seconds form the interior region.
+
+Reference errors are evaluated separately for both regions.
+
+### Reference-based validation metrics
+
+The synthetic experiments use a known conventionally
+filtered reference \(x_{\mathrm{ref}}[n]\).
+
+For a processed signal \(y[n]\), the root mean square
+error is:
+
+\[
+RMSE =
+\sqrt{\frac{1}{N}
+\sum_{n=1}^{N}(y[n]-x_{\mathrm{ref}}[n])^2}.
+\]
+
+Reference-based signal-to-noise ratio is calculated as:
+
+\[
+SNR =
+10\log_{10}
+\left(
+\frac{\sum_n x_{\mathrm{ref}}[n]^2}
+{\sum_n (y[n]-x_{\mathrm{ref}}[n])^2}
+\right).
+\]
+
+The error includes all departures from the reference,
+including processing-induced distortion.
+
+SNR improvement is:
+
+\[
+\Delta SNR = SNR_{\mathrm{after}}-SNR_{\mathrm{before}}.
+\]
+
+Positive improvement indicates reduced reference error.
+
+When reference error is exactly zero, the corresponding
+finite SNR and SNR improvement are not reported.
+
+Undefined measurements are stored as missing values.
+
+Additional metrics include:
+
+- Pearson correlation with the known reference.
+- Extracted IMF count.
+- IMF dominant spectral frequency.
+- IMF RMS and standard deviation.
+- Band-specific absolute power.
+- Relative band-power changes.
+- Removed component RMS.
+- Boundary and interior RMSE.
+- Decomposition and reconstruction runtime.
+
+### Synthetic experimental results
+
+| Experiment | RMSE before (µV) | RMSE after (µV) | SNR change (dB) | Outcome |
+|---|---:|---:|---:|---|
+| A: Frequency separation | 1.118193 | 0.086003 | +22.28 | Improved |
+| B: Continuous interference | 3.577914 | 0.814552 | +12.85 | Improved |
+| C: Transient disturbance | 1.132810 | 3.466903 | -9.72 | Degraded |
+| D: Clean beta/gamma signal | 0.000000 | 1.672224 | Undefined | Degraded |
+| E: Boundary effects | 1.160027 | 0.116221 | +19.98 | Improved |
+
+All five experiments passed the mathematical software
+validation checks.
+
+The maximum complete reconstruction error was approximately
+`8.88e-16`.
+
+The experiments produced 51 IMFs and five residual components.
+
+Three selected scenarios improved relative to their known
+references, while two degraded.
+
+This result must not be interpreted as a general 60 percent
+success rate for EMD.
+
+### Synthetic IMF characteristics
+
+| Experiment | IMF count | First IMF dominant frequency |
+|---|---:|---:|
+| A | 11 | 40.00 Hz |
+| B | 10 | 31.00 Hz |
+| C | 8 | 10.00 Hz |
+| D | 12 | 38.00 Hz |
+| E | 10 | 39.25 Hz |
+
+The first IMF did not always contain the highest dominant
+frequency expected from the introduced disturbance.
+
+Experiment C is particularly important because the
+introduced disturbance was a transient 40 Hz burst,
+but the first IMF had a dominant frequency of 10 Hz.
+
+This result is consistent with the risk of mode mixing
+and time-varying oscillatory content within an IMF.
+
+### Synthetic interpretation: Experiment A
+
+The reference RMSE decreased by approximately 92.31 percent.
+
+The SNR improvement was approximately 22.28 dB.
+
+Reference correlation increased from approximately
+0.9652 to 0.9998.
+
+The first three IMFs exhibited dominant frequencies of
+40 Hz, 10 Hz and 3 Hz.
+
+The baseline alpha and delta power were broadly preserved.
+
+The intentionally unwanted 40 Hz component was strongly
+attenuated.
+
+This experiment demonstrates favourable frequency separation
+under a particular controlled signal construction.
+
+### Synthetic interpretation: Experiment B
+
+The reference RMSE decreased by approximately 77.23 percent.
+
+The SNR improvement was approximately 12.85 dB.
+
+Reference correlation increased from approximately
+0.7657 to 0.9819.
+
+Continuous simulated high-frequency interference was
+substantially attenuated.
+
+However, residual differences from the known reference
+remained, including differences in beta-band power.
+
+The result supports potential utility under this specific
+synthetic interference model.
+
+It does not establish physiological muscle-artifact removal.
+
+### Synthetic interpretation: Experiment C
+
+First-IMF removal substantially degraded recovery of
+the complete reference signal.
+
+The overall reference RMSE increased by approximately
+206.04 percent.
+
+The SNR change was approximately -9.72 dB.
+
+The local disturbance was nevertheless attenuated.
+
+| Region | RMSE before (µV) | RMSE after (µV) |
+|---|---:|---:|
+| Inside the disturbance | 5.549612 | 1.060147 |
+| Outside disturbance and guard interval | Approximately zero | 3.535036 |
+
+Inside-burst RMSE decreased by approximately 80.90 percent.
+
+Outside the disturbance, the reference error increased
+substantially.
+
+Only approximately 3.95 percent of baseline alpha-band
+power was retained.
+
+This demonstrates that removing an entire IMF can improve
+a locally disturbed interval while damaging the remaining
+recording.
+
+### Synthetic interpretation: Experiment D
+
+No unwanted component was introduced in this experiment.
+
+Nevertheless, first-IMF removal reduced legitimate
+high-frequency signal content.
+
+| Band | Baseline power retained |
+|---|---:|
+| Delta | 100.45% |
+| Alpha | 99.39% |
+| Beta | 47.74% |
+| Gamma | 0.0136% |
+
+The legitimate beta-band power decreased by approximately
+52.26 percent.
+
+The legitimate gamma-band power decreased by approximately
+99.986 percent.
+
+Theta retention is not emphasized because its baseline
+power was nearly zero.
+
+The result demonstrates that high-frequency content cannot
+automatically be classified as unwanted activity.
+
+### Synthetic interpretation: Experiment E
+
+The complete reference RMSE decreased by approximately
+89.98 percent.
+
+The SNR improvement was approximately 19.98 dB.
+
+Remaining reference errors differed between the recording
+boundaries and interior.
+
+| Region | RMSE after EMD (µV) |
+|---|---:|
+| First and last two seconds | 0.242181 |
+| Interior | 0.109318 |
+
+The boundary/interior error ratio was approximately 2.22.
+
+Both regions improved relative to the baseline.
+
+The remaining error was greater near the recording
+boundaries.
+
+This observation is consistent with boundary-related
+distortion but does not uniquely establish its cause.
+
+### Synthetic diagnostic outputs
+
+The synthetic validation generates:
+
+| File | Dimensions |
+|---|---:|
+| `emd_synthetic_summary.csv` | 5 x 34 |
+| `emd_synthetic_imfs.csv` | 56 x 19 |
+| `emd_synthetic_band_power.csv` | 25 x 11 |
+
+All files are saved under:
+
+```text
+results/diagnostics/
+```
+
+The existing diagnostic-directory Git ignore rule
+excludes these generated outputs.
+
+Undefined and inapplicable measurements are represented
+by missing values rather than fabricated numerical values.
+
+The observed total synthetic validation runtime was
+approximately 0.625 seconds on the tested environment.
+
+### Full-dataset real EEG validation
+
+The real EEG validation evaluates the incremental effect
+of first-IMF removal across the complete dataset.
+
+The script is:
+
+```text
+scripts/validate_emd.py
+```
+
+A preliminary three-recording smoke test is available:
+
+```bash
+python -m scripts.validate_emd --limit 3
+```
+
+Smoke-test results are written to:
+
+```text
+results/diagnostics/emd_smoke/
+```
+
+The full dataset is processed using:
+
+```bash
+python -m scripts.validate_emd
+```
+
+Full-dataset results are written directly to:
+
+```text
+results/diagnostics/
+```
+
+This separation prevents incomplete validation tables from
+being confused with full-dataset results.
+
+### Real EEG validation methodology
+
+For every recording:
+
+1. Load the original EEG using the established D2 loader.
+2. Apply conventional D3 preprocessing with EMD disabled.
+3. Independently decompose each of the four channels.
+4. Verify complete reconstruction using all IMFs and residue.
+5. Reconstruct the channel with IMF 1 removed.
+6. Verify that reconstruction matches input minus IMF 1.
+7. Confirm input preservation and finite output.
+8. Calculate waveform and spectral diagnostics.
+9. Record computational runtime.
+
+Each channel is decomposed only once.
+
+The extracted components are reused for both complete
+reconstruction and configured IMF removal.
+
+The validation processes complete recordings before
+duration truncation or windowing.
+
+### Real EEG dataset coverage
+
+| Measurement | Verified result |
+|---|---:|
+| Participants | 20 |
+| Recordings | 240 |
+| Resting recordings | 120 |
+| Auditory recordings | 120 |
+| EEG channels | 4 |
+| Channel-recording combinations | 960 |
+| Time samples across recordings | 5,790,599 |
+| Numerical EEG values across channels | 23,162,396 |
+| Original sampling frequency | 200 Hz |
+| Duration cap applied during validation | No |
+| Processing mode | Sequential |
+| Numerical failures | 0 |
+| Recordings excluded | 0 |
+| Channels excluded | 0 |
+
+All recordings passed the mathematical and numerical
+validation checks.
+
+The validation does not save modified EEG as production
+signal or feature data.
+
+### Real EEG validation metrics
+
+Real recordings do not provide an artifact-free
+ground-truth reference.
+
+Therefore, the real EEG analysis does not report
+true reference-based SNR improvement or artifact-removal
+accuracy.
+
+Instead, the measured quantities describe changes
+relative to conventionally filtered EEG.
+
+These include:
+
+- Before-and-after standard deviation.
+- Before-and-after RMS.
+- Removed component RMS.
+- Pearson correlation between baseline and modified signal.
+- IMF count and dominant frequency.
+- Absolute and relative spectral power.
+- Numerical reconstruction error.
+- Boundary and interior modification RMS.
+- Computational runtime.
+
+The removed component is not automatically classified
+as noise or a physiological artifact.
+
+### Power spectral density estimation
+
+Power spectral density is estimated using Welch's method.
+
+| Parameter | Value |
+|---|---|
+| Sampling frequency | 200 Hz |
+| Window | Hann |
+| Segment length | 4 seconds |
+| Samples per segment | 800 |
+| Overlap | 50% |
+| Frequency-bin spacing | 0.25 Hz |
+| Segment detrending | Constant |
+| Scaling | Power spectral density |
+| PSD units | µV²/Hz |
+
+The dominant frequency of a component is defined as
+the positive-frequency bin with maximum estimated PSD.
+
+Dominant frequency is a spectral summary, not a complete
+description of a component's frequency content.
+
+The four-second Welch segments limit the frequency
+resolution for very slow, higher-order IMFs.
+
+### EEG frequency bands
+
+The validation uses the existing project frequency bands.
+
+| Band | Frequency interval |
+|---|---:|
+| Delta | 1-4 Hz |
+| Theta | 4-8 Hz |
+| Alpha | 8-13 Hz |
+| Beta | 13-30 Hz |
+| Gamma | 30-45 Hz |
+
+Band power is estimated by trapezoidal integration
+of the PSD over the corresponding frequency interval.
+
+Additional diagnostic intervals are:
+
+- 0-1 Hz.
+- 45-100 Hz.
+
+The latter interval extends to the Nyquist frequency
+for the original 200 Hz recordings.
+
+These additional intervals investigate changes outside
+the nominal D3 bandpass.
+
+### Relative power modification
+
+For baseline band power \(P_{\mathrm{before}}\) and
+after-EMD band power \(P_{\mathrm{after}}\), retained
+power is:
+
+\[
+P_{\mathrm{retained}} =
+100\frac{P_{\mathrm{after}}}{P_{\mathrm{before}}}.
+\]
+
+The corresponding decibel change is:
+
+\[
+\Delta P_{\mathrm{dB}} =
+10\log_{10}
+\left(
+\frac{P_{\mathrm{after}}}{P_{\mathrm{before}}}
+\right).
+\]
+
+Percentage retention above 100 indicates increased
+estimated power relative to baseline.
+
+Such an increase is possible because EMD components
+are not necessarily orthogonal.
+
+Relative changes can be misleading when baseline
+power is very small.
+
+Absolute power and relative changes should therefore
+be interpreted together.
+
+### Real EEG numerical reconstruction results
+
+| Measurement | Verified value |
+|---|---:|
+| Maximum complete reconstruction error | 4.440892098500626e-16 |
+| Maximum configured IMF removal error | 2.2737367544323206e-13 |
+| Absolute tolerance | 1e-10 |
+| Relative tolerance | 1e-10 |
+| Missing first IMFs | 0 |
+| Mathematical reconstruction failures | 0 |
+| Configured removal failures | 0 |
+| Nonfinite outputs | 0 |
+
+The maximum complete reconstruction error was approximately
+225,180 times smaller than the absolute tolerance.
+
+The maximum configured removal error was approximately
+440 times smaller than the absolute tolerance.
+
+These results establish numerical correctness of the
+implemented decomposition and reconstruction operations.
+
+They do not establish that selective component removal
+improves physiological signal quality.
+
+Very small nonzero values may appear as zero in the
+default transposed pandas terminal summary.
+
+The precise numerical values are retained in the
+diagnostic CSV files.
+
+### IMF count distribution
+
+A total of 10,925 IMFs were extracted from the 960
+channel-recording combinations.
+
+Each channel decomposition also produced a residual
+component.
+
+| Number of IMFs | Channel-recording combinations |
+|---|---:|
+| 9 | 1 |
+| 10 | 32 |
+| 11 | 553 |
+| 12 | 352 |
+| 13 | 20 |
+| 14 | 1 |
+| 15 | 1 |
+| Total | 960 |
+
+The median IMF count was 11.
+
+The mean IMF count was approximately 11.38.
+
+Approximately 94.27 percent of decompositions produced
+11 or 12 IMFs.
+
+The observed range of 9-15 IMFs confirms the need
+for variable decomposition dimensions.
+
+### First-IMF dominant frequencies
+
+| Statistic | Frequency |
+|---|---:|
+| Minimum | 4.75 Hz |
+| Median | 29.25 Hz |
+| Maximum | 49.00 Hz |
+
+The first-IMF dominant frequencies were grouped using
+half-open intervals.
+
+| Dominant frequency range | Count | Percentage |
+|---|---:|---:|
+| Below 4 Hz | 0 | 0.00% |
+| 4 to below 8 Hz | 4 | 0.42% |
+| 8 to below 13 Hz | 144 | 15.00% |
+| 13 to below 30 Hz | 359 | 37.40% |
+| 30 to below 45 Hz | 449 | 46.77% |
+| 45 Hz and above | 4 | 0.42% |
+| Total | 960 | 100% |
+
+A total of 148 first IMFs had dominant frequencies
+below 13 Hz.
+
+A total of 507 first IMFs had dominant frequencies
+below 30 Hz.
+
+Consequently, approximately 52.81 percent of the
+removed first IMFs had dominant frequencies below
+the lower gamma-band boundary.
+
+First-IMF removal is therefore not equivalent to
+exclusive gamma-band filtering.
+
+The dominant frequency does not imply that the
+component contains only that frequency.
+
+It also does not identify the physiological origin
+of the component.
+
+### Channel-specific IMF characteristics
+
+Median first-IMF dominant frequencies were:
+
+| Channel | Median dominant frequency |
+|---|---:|
+| T7 | 30.50 Hz |
+| F8 | 31.00 Hz |
+| Cz | 27.625 Hz |
+| P4 | 21.625 Hz |
+
+P4 exhibited the lowest median dominant frequency
+and considerable variability.
+
+The same component-removal rule can therefore have
+different spectral consequences across channels.
+
+Later IMF orders generally had lower median
+dominant frequencies.
+
+Higher-order statistics include only decompositions
+where the corresponding IMF exists.
+
+### Real EEG spectral power modification
+
+The following table summarizes median channel-level
+spectral power changes.
+
+| Band | Median baseline power (µV²) | Median after-EMD power (µV²) | Median retained power | Median change (dB) |
+|---|---:|---:|---:|---:|
+| Delta | 4.927919 | 4.975056 | 100.57% | +0.025 |
+| Theta | 3.207425 | 3.331592 | 101.59% | +0.069 |
+| Alpha | 9.419828 | 9.085816 | 97.03% | -0.131 |
+| Beta | 5.003014 | 2.585849 | 52.72% | -2.780 |
+| Gamma | 1.534686 | 0.015181 | 0.88% | -20.569 |
+
+Retained-power percentages represent medians of the
+individual channel-recording power ratios.
+
+They are not calculated by dividing the two median
+absolute powers.
+
+The observed median beta-band power loss was
+approximately 47.28 percent.
+
+The observed median gamma-band power loss was
+approximately 99.12 percent.
+
+Gamma power retention ranged from approximately
+0.0623 percent to 5.9628 percent.
+
+Substantial gamma attenuation was therefore observed
+across every validated channel-recording combination.
+
+Alpha retention was more variable, ranging from
+approximately 64.36 percent to 149.51 percent.
+
+These findings describe spectral modification rather
+than confirmed removal of unwanted physiological activity.
+
+### Band-power retention by EEG channel
+
+The median percentage of baseline power retained was:
+
+| Channel | Delta | Theta | Alpha | Beta | Gamma |
+|---|---:|---:|---:|---:|---:|
+| T7 | 100.72 | 102.09 | 97.00 | 53.63 | 0.88 |
+| F8 | 100.34 | 101.12 | 98.02 | 53.20 | 0.77 |
+| Cz | 100.44 | 101.11 | 97.04 | 50.08 | 0.84 |
+| P4 | 100.93 | 103.12 | 94.52 | 53.35 | 1.02 |
+
+Substantial beta and gamma attenuation occurred across
+all four EEG channels.
+
+The effect was not confined to a single problematic
+electrode.
+
+P4 showed the greatest median alpha attenuation.
+
+### Resting and auditory recordings
+
+Median spectral power changes were:
+
+| Band | Resting recordings (dB) | Auditory recordings (dB) |
+|---|---:|---:|
+| Delta | +0.022972 | +0.028023 |
+| Theta | +0.057928 | +0.079492 |
+| Alpha | -0.129470 | -0.132175 |
+| Beta | -2.836463 | -2.714506 |
+| Gamma | -20.869421 | -20.167481 |
+
+The broad pattern of spectral modification was similar
+across the two recording types.
+
+These are descriptive comparisons.
+
+No statistical significance or equivalence claim
+is made.
+
+The 960 channel-recording combinations are not independent
+participant observations.
+
+### Changes in signal amplitude
+
+| Channel | Mean baseline SD (µV) | Mean after-EMD SD (µV) |
+|---|---:|---:|
+| T7 | 5.361826 | 4.798750 |
+| F8 | 6.387696 | 5.836169 |
+| Cz | 5.482711 | 4.996730 |
+| P4 | 6.145655 | 5.569324 |
+
+The overall mean channel standard deviation changed from
+5.8444718911 µV to 5.3002432357 µV.
+
+This corresponds to a reduction of approximately
+9.311853 percent in the ratio of the overall means.
+
+The mean removed-component RMS was 2.2922564268 µV.
+
+Five channel-recording combinations exhibited an increase
+in standard deviation following first-IMF removal.
+
+Such increases are mathematically possible because
+the decomposition components are not necessarily orthogonal.
+
+For an original signal represented as:
+
+\[
+x = c_1 + y,
+\]
+
+where \(y\) is the reconstructed signal:
+
+\[
+\operatorname{Var}(x) =
+\operatorname{Var}(c_1) +
+\operatorname{Var}(y) +
+2\operatorname{Cov}(c_1,y).
+\]
+
+A sufficiently negative covariance can result in
+the reconstructed signal having greater variance
+than the original signal.
+
+Reduced standard deviation does not establish improved
+signal quality.
+
+### Waveform similarity
+
+Pearson correlation was measured between conventionally
+filtered EEG and the corresponding EMD-modified signal.
+
+| Measurement | Result |
+|---|---:|
+| Median waveform correlation | 0.9149024874 |
+| Minimum waveform correlation | 0.7423118013 |
+
+The lowest observed correlations included:
+
+| Recording | Channel | Correlation |
+|---|---|---:|
+| s06_ex01_s01 | T7 | 0.742312 |
+| s04_ex10_s00 | T7 | 0.747825 |
+| s13_ex09_s00 | F8 | 0.757784 |
+| s13_ex02_s03 | F8 | 0.759081 |
+| s01_ex05_s00 | T7 | 0.760739 |
+
+These correlations quantify waveform modification
+relative to the D3 baseline.
+
+They are not correlations with artifact-free EEG.
+
+Neither a high nor a low correlation independently
+establishes successful denoising.
+
+### Out-of-passband spectral power
+
+| Frequency interval | Mean baseline power (µV²) | Mean after-EMD power (µV²) |
+|---|---:|---:|
+| 0-1 Hz | 0.717230 | 0.733795 |
+| 45-100 Hz | 0.132912 | 0.001535 |
+
+The mean estimated power below 1 Hz increased by
+approximately 2.31 percent.
+
+The mean estimated power between 45 Hz and the
+Nyquist frequency decreased by approximately
+98.85 percent.
+
+Selective IMF removal can alter spectral content
+outside the nominal conventional filtering passband.
+
+The modified signal is not automatically bandpass
+filtered again after EMD.
+
+No additional post-EMD filter was introduced in D7.
+
+### Boundary modification
+
+The first and last two seconds of each channel
+are compared against the remaining interior samples.
+
+The measured quantity is RMS of the difference
+between baseline and reconstructed signal.
+
+Unlike the synthetic experiments, this is not
+reference-based reconstruction error.
+
+| Measurement | Value |
+|---|---:|
+| Mean boundary modification RMS | 2.302283 µV |
+| Mean interior modification RMS | 2.289392 µV |
+| Median boundary/interior ratio | 1.009878 |
+| Minimum boundary/interior ratio | 0.175517 |
+| Maximum boundary/interior ratio | 2.450410 |
+
+Boundary and interior modification were broadly
+comparable across the complete dataset.
+
+Some individual channels nevertheless exhibited
+considerably different modification levels.
+
+These measurements cannot uniquely distinguish
+algorithmic boundary effects from actual changes
+in recording characteristics near the boundaries.
+
+### Computational benchmark
+
+The full-dataset benchmark was performed sequentially
+on an ARM64 Mac.
+
+The recorded software environment was:
+
+| Component | Version |
+|---|---|
+| Operating system | Darwin |
+| Machine architecture | arm64 |
+| Python | 3.15.3 |
+| NumPy | 2.5.5 |
+| SciPy | 1.18.1 |
+| PyEMD | 1.10.16 |
+
+The benchmark separates loading, conventional filtering,
+decomposition, configured reconstruction and additional
+validation overhead.
+
+Core EMD runtime is defined as:
+
+\[
+T_{\mathrm{EMD}} =
+T_{\mathrm{decomposition}} +
+T_{\mathrm{removal\ reconstruction}}.
+\]
+
+This excludes the additional complete reconstruction
+control and scientific diagnostic calculations.
+
+### Full-dataset runtime results
+
+| Measurement | Runtime (seconds) |
+|---|---:|
+| Data loading | 0.979309 |
+| Conventional preprocessing | 0.790215 |
+| EMD decomposition | 91.708886 |
+| Configured removal reconstruction | 0.109219 |
+| Total core EMD processing | 91.818106 |
+| Other pre-export validation overhead | 11.028175 |
+| Total validation before CSV export | 104.615805 |
+| Complete reported validation runtime | 104.685782 |
+
+Core EMD operations required approximately
+1.53 minutes for all 240 recordings.
+
+The complete validation required approximately
+1.74 minutes.
+
+The measured core EMD runtime was approximately
+116.19 times the conventional preprocessing runtime.
+
+This comparison describes the measured operations
+under the specific sequential benchmark.
+
+It is not a universal performance ratio.
+
+### Recording-level runtime
+
+| Statistic | Runtime (seconds) |
+|---|---:|
+| Mean core EMD time per recording | 0.382575 |
+| Median core EMD time per recording | 0.359457 |
+| Maximum core EMD time per recording | 1.511334 |
+| Mean core EMD time per channel | 0.095644 |
+
+The slowest recording was `s01_ex05_s00`.
+
+Its duration was 120 seconds.
+
+Several longer recordings required less decomposition
+time than this recording.
+
+This indicates that recording duration alone does
+not determine EMD computational cost.
+
+Signal properties and iterative sifting behaviour
+may also influence runtime.
+
+### Participant-level runtime
+
+| Participant | Core EMD runtime (seconds) |
+|---|---:|
+| S01 | 7.156445 |
+| S02 | 4.645881 |
+| S03 | 4.983485 |
+| S04 | 4.191453 |
+| S05 | 4.950930 |
+| S06 | 4.282434 |
+| S07 | 4.443118 |
+| S08 | 4.549041 |
+| S09 | 4.274187 |
+| S10 | 4.860762 |
+| S11 | 4.432032 |
+| S12 | 5.049501 |
+| S13 | 3.863073 |
+| S14 | 4.416976 |
+| S15 | 4.316583 |
+| S16 | 4.033067 |
+| S17 | 4.286146 |
+| S18 | 4.737839 |
+| S19 | 4.529778 |
+| S20 | 3.815374 |
+
+The mean participant-level core EMD runtime was
+approximately 4.591 seconds.
+
+These runtime measurements satisfy the official D7
+requirement to record computational cost across
+all recordings.
+
+Runtime will vary with hardware, software versions,
+system load and algorithm behaviour.
+
+The benchmark does not include feature extraction,
+classifier training or nested cross-validation.
+
+### Real EEG diagnostic outputs
+
+The complete validation generates five principal
+real EEG diagnostic tables.
+
+| File | Dimensions |
+|---|---:|
+| `emd_real_channels.csv` | 960 x 38 |
+| `emd_real_recordings.csv` | 240 x 27 |
+| `emd_real_imfs.csv` | 11,885 x 14 |
+| `emd_real_band_power.csv` | 4,800 x 14 |
+| `emd_real_summary.csv` | 1 x 45 |
+
+The IMF table contains 10,925 IMF rows and 960
+residual-component rows.
+
+The band-power table contains five band measurements
+for each of the 960 channel-recording combinations.
+
+The recording and channel tables include mathematical
+validation status and runtime measurements.
+
+### Channel diagnostics schema
+
+The channel-level table contains:
+
+- Participant, experiment and session identifiers.
+- Recording identifier and recording type.
+- Channel identifier.
+- Data type.
+- Sampling frequency.
+- Sample count and recording duration.
+- IMF count.
+- First-IMF availability.
+- First-IMF dominant frequency and RMS.
+- Maximum complete reconstruction error.
+- Maximum configured removal error.
+- Baseline and modified standard deviations.
+- Percentage SD change.
+- Baseline and modified RMS.
+- Removed component RMS.
+- Removed RMS relative to baseline RMS.
+- Baseline/modified waveform correlation.
+- Boundary and interior modification measurements.
+- Decomposition and reconstruction runtime.
+- Out-of-passband spectral measurements.
+- Software validation status.
+
+Every row describes one channel from one recording.
+
+### Recording diagnostics schema
+
+The recording-level table aggregates the four
+channel decompositions.
+
+It includes:
+
+- Recording metadata.
+- Channel count and sample counts.
+- Complete recording duration.
+- Total, minimum and maximum IMF counts.
+- Missing first-IMF count.
+- Mean channel standard deviations.
+- Mean removed-component RMS.
+- Maximum mathematical reconstruction errors.
+- Data-loading runtime.
+- Conventional preprocessing runtime.
+- Decomposition runtime.
+- Complete reconstruction-control runtime.
+- Configured removal-reconstruction runtime.
+- Core EMD runtime.
+- Recording-level validation runtime.
+- Software validation status.
+
+### IMF diagnostics schema
+
+Each component row records:
+
+- Recording and channel metadata.
+- Component type: IMF or residue.
+- Zero-based IMF index where applicable.
+- Human-readable component name.
+- Whether the component was removed.
+- Dominant frequency.
+- RMS.
+- Standard deviation.
+- Peak-to-peak amplitude.
+
+The residue has no IMF index.
+
+The residue is always marked as retained.
+
+### Band-power diagnostics schema
+
+The band-power table contains:
+
+- Recording and channel metadata.
+- Frequency-band name and limits.
+- Baseline absolute power.
+- Modified absolute power.
+- Absolute power change.
+- Percentage power retention.
+- Decibel power change.
+
+The table describes five project frequency bands
+for every channel-recording combination.
+
+### Independent diagnostic verification
+
+The generated CSV tables were independently reloaded
+and inspected after the full benchmark.
+
+The checks verified:
+
+- Exactly 240 recordings.
+- Exactly 20 participants.
+- Exactly 960 channel-recording combinations.
+- Exactly 23,162,396 numerical EEG values.
+- Exactly 4,800 band-power rows.
+- Exactly 10,925 IMF rows.
+- Exactly 960 residual-component rows.
+- No removed residual components.
+- Exactly 960 removed first IMFs.
+- Unique channel-recording metadata.
+- Unique band-power metadata.
+- Complete validation status.
+- Runtime agreement between channel and recording tables.
+
+All independent integrity checks passed.
+
+### Scientific visualisations
+
+The D7 visualization script is:
+
+```text
+scripts/visualize_emd.py
+```
+
+Execute:
+
+```bash
+python -m scripts.visualize_emd
+```
+
+The script loads all eight principal synthetic and
+real EEG diagnostic tables.
+
+It verifies that the real-data diagnostics represent
+the complete dataset.
+
+For selected real EEG case studies, the script reloads
+the original recording, reapplies D3 preprocessing,
+recomputes EMD and checks agreement with the previously
+validated numerical diagnostics.
+
+The plotting backend is Matplotlib Agg.
+
+All figures are exported as PNG files at 200 DPI.
+
+Generated figures are stored under:
+
+```text
+results/figures/emd/
+```
+
+### Scientific figure inventory
+
+| Figure | Filename |
+|---|---|
+| 01 | `01_synthetic_outcomes.png` |
+| 02 | `02_synthetic_spectral_effects.png` |
+| 03 | `03_real_imf_characteristics.png` |
+| 04 | `04_real_band_power.png` |
+| 05 | `05_real_signal_modification.png` |
+| 06 | `06_computational_performance.png` |
+| 07 | `07_case_s01_ex05_s00_F8.png` |
+| 08 | `08_case_s01_ex08_s00_P4.png` |
+| 09 | `09_case_s01_ex08_s00_F8.png` |
+| 10 | `10_case_s06_ex01_s01_T7.png` |
+| 11 | `11_case_s04_ex10_s00_T7.png` |
+| 12 | `12_case_s13_ex09_s00_F8.png` |
+
+Six aggregate figures and six individual case-study
+figures are generated.
+
+All twelve figures were generated, checked for image
+integrity and visually inspected.
+
+The observed visualization runtime was approximately
+7.488 seconds.
+
+The combined figure storage was approximately
+5.769 MiB.
+
+Generated figures are not committed to Git.
+
+The following rule excludes the D7 figure directory:
+
+```gitignore
+# D7 generated EMD scientific figures
+/results/figures/emd/
+```
+
+The plotting script is retained so figures can
+be regenerated from the original data and diagnostics.
+
+### Figure 01: Synthetic outcomes
+
+The figure contains:
+
+- Before-and-after reference RMSE.
+- Reference-based SNR improvement.
+- Before-and-after reference correlation.
+
+The figure demonstrates that the same removal rule
+improved some controlled scenarios and degraded others.
+
+Undefined SNR improvement for the clean-signal
+negative control is explicitly identified.
+
+### Figure 02: Synthetic spectral limitations
+
+The figure contains:
+
+- Relative spectral power-change heatmap.
+- Legitimate band power in the disturbance-free signal.
+- Inside-burst and outside-burst reference RMSE.
+- Boundary and interior reference RMSE.
+
+The figure highlights the risk of removing legitimate
+oscillations and damaging previously unaffected
+signal intervals.
+
+The heatmap colour scale is clipped at plus or
+minus 50 dB.
+
+Numerical annotations retain the actual measured values.
+
+Near-zero baseline power can produce large relative
+spectral changes.
+
+### Figure 03: Real IMF characteristics
+
+The figure contains:
+
+- IMF count distribution.
+- First-IMF dominant-frequency histogram.
+- Channel-specific dominant-frequency boxplots.
+- Median dominant frequency and interquartile range
+  across IMF order.
+
+The figure demonstrates that first-IMF spectral
+properties vary substantially across recordings
+and channels.
+
+Higher-order IMF statistics have progressively
+smaller sample counts.
+
+### Figure 04: Real EEG spectral modification
+
+The figure contains:
+
+- Band-power change distributions.
+- Median retained power for each EEG band.
+- Channel-specific power-retention heatmap.
+- Resting and auditory spectral comparisons.
+
+This is a principal scientific figure for evaluating
+the suitability of EMD for subsequent feature extraction.
+
+The figure demonstrates substantial beta and gamma
+attenuation across all four channels.
+
+### Figure 05: Signal modification and numerical accuracy
+
+The figure contains:
+
+- Baseline versus modified standard deviation.
+- Waveform correlation distribution.
+- Boundary/interior modification ratio distribution.
+- Maximum reconstruction errors and numerical tolerance.
+
+The figure distinguishes mathematical correctness
+from the magnitude of scientific signal modification.
+
+### Figure 06: Computational performance
+
+The figure contains:
+
+- Recording-level core EMD runtime distribution.
+- Participant-level total runtime.
+- Runtime versus recording duration.
+- Pre-export validation runtime breakdown.
+
+The decomposition stage dominates the measured
+computational cost.
+
+The figure uses the pre-export runtime recorded
+in the validation summary.
+
+### Detailed case-study selection
+
+Six channel-recording combinations were deliberately
+selected to illustrate extreme or diagnostically
+interesting behaviours.
+
+| Figure | Recording | Channel | Selection criterion |
+|---|---|---|---|
+| 07 | s01_ex05_s00 | F8 | Highest removed RMS |
+| 08 | s01_ex08_s00 | P4 | Lowest first-IMF dominant frequency |
+| 09 | s01_ex08_s00 | F8 | Increased standard deviation |
+| 10 | s06_ex01_s01 | T7 | Lowest waveform correlation |
+| 11 | s04_ex10_s00 | T7 | Second-lowest waveform correlation |
+| 12 | s13_ex09_s00 | F8 | Substantial waveform modification |
+
+These cases are not a random or representative sample.
+
+Every individual figure contains:
+
+- Conventionally filtered EEG waveform.
+- First six available IMFs.
+- Residual component.
+- Baseline and reconstructed waveform comparison.
+- Full-recording Welch PSD comparison.
+- Numerical diagnostic summary.
+
+All available retained IMFs are used during reconstruction,
+even when some are omitted from the figure.
+
+The displayed four-second interval is selected to
+maximize the RMS of the removed component.
+
+The decomposition and PSD calculation use the complete
+recording.
+
+The selected interval is therefore intended to highlight
+strong modification rather than representative activity.
+
+### Case study 07: Highest removed RMS
+
+Recording: `s01_ex05_s00`, channel F8.
+
+| Measurement | Value |
+|---|---:|
+| Extracted IMFs | 15 |
+| First IMF dominant frequency | 28.50 Hz |
+| Baseline SD | 40.7244 µV |
+| After-EMD SD | 40.0736 µV |
+| Removed RMS | 8.4088 µV |
+| Waveform correlation | 0.978466 |
+| Displayed interval | 51.305-55.305 s |
+
+This recording was previously investigated during D5
+because of its unusually large remaining variability.
+
+The global SD decreased by only approximately
+1.60 percent despite substantial removed-component RMS.
+
+A large transient remains visible after reconstruction.
+
+Several retained IMFs contain oscillations associated
+with the same transient.
+
+Removing the first IMF alone did not eliminate
+this disturbance-like waveform.
+
+Its physiological origin has not been established.
+
+### Case study 08: Lowest first-IMF dominant frequency
+
+Recording: `s01_ex08_s00`, channel P4.
+
+| Measurement | Value |
+|---|---:|
+| Extracted IMFs | 12 |
+| First IMF dominant frequency | 4.75 Hz |
+| Baseline SD | 16.7052 µV |
+| After-EMD SD | 17.0389 µV |
+| Removed RMS | 4.6643 µV |
+| Waveform correlation | 0.961982 |
+| Displayed interval | 61.640-65.640 s |
+
+The first IMF had a dominant frequency within
+the project theta interval.
+
+The second IMF had a dominant frequency of 11 Hz.
+
+This illustrates that IMF order does not guarantee
+strictly decreasing dominant PSD frequencies.
+
+The removed first IMF also contained higher-frequency
+spectral content.
+
+The dominant frequency alone cannot establish
+a component's physiological origin.
+
+### Case study 09: Increased standard deviation
+
+Recording: `s01_ex08_s00`, channel F8.
+
+| Measurement | Value |
+|---|---:|
+| Extracted IMFs | 12 |
+| First IMF dominant frequency | 6.25 Hz |
+| Baseline SD | 20.5574 µV |
+| After-EMD SD | 21.1964 µV |
+| Removed RMS | 5.7775 µV |
+| Waveform correlation | 0.962168 |
+| Displayed interval | 61.580-65.580 s |
+
+The standard deviation increased by approximately
+3.11 percent after first-IMF removal.
+
+This is mathematically compatible with a nonorthogonal
+decomposition.
+
+The result demonstrates that removing an IMF does
+not guarantee reduced signal amplitude.
+
+### Case studies 10-12: Strong waveform modification
+
+| Measurement | Figure 10 | Figure 11 | Figure 12 |
+|---|---:|---:|---:|
+| Recording | s06_ex01_s01 | s04_ex10_s00 | s13_ex09_s00 |
+| Channel | T7 | T7 | F8 |
+| Extracted IMFs | 12 | 12 | 11 |
+| First IMF dominant frequency (Hz) | 31.50 | 36.00 | 28.75 |
+| Baseline SD (µV) | 6.2682 | 5.1997 | 8.4598 |
+| After-EMD SD (µV) | 4.6910 | 3.9115 | 6.4306 |
+| Removed RMS (µV) | 4.2002 | 3.4522 | 5.5201 |
+| Waveform correlation | 0.742312 | 0.747825 | 0.757784 |
+
+The waveform comparisons demonstrate substantial
+modification of faster oscillations.
+
+The PSD comparisons show pronounced attenuation of
+high-frequency power.
+
+These observations do not establish that the
+removed activity was unwanted.
+
+### Visual review and presentation limitations
+
+All twelve generated figures were visually reviewed.
+
+The aggregate figures are scientifically consistent
+with the validated diagnostic tables.
+
+The following minor presentation limitations were noted:
+
+- A legend in Figure 01 overlaps part of the
+  correlation bars.
+- The red EMD bars are explained in the figure
+  footnote rather than by a separate legend entry.
+- Some case-study PSD panels contain considerable
+  unused space at very low power levels.
+- IMF waveform panels use different amplitude scales.
+- Higher-order IMF statistics contain fewer observations.
+
+The existing figures were retained without another
+implementation cycle.
+
+Recommended principal figures for the scientific
+report are Figures 01, 02, 03, 04 and 08.
+
+The remaining figures provide supplementary technical,
+computational and case-study evidence.
+
+### Complete D7 execution sequence
+
+From the repository root, with the project environment
+activated and the real dataset available:
+
+```bash
+# Verify the core implementation and validation scripts.
+python -m py_compile \
+    src/preprocess/emd.py \
+    src/preprocess/pipeline.py \
+    tests/test_emd.py \
+    scripts/validate_emd_synthetic.py \
+    scripts/validate_emd.py \
+    scripts/visualize_emd.py
+
+# Run dedicated automated tests.
+python -m pytest tests/test_emd.py -v
+
+# Run controlled synthetic experiments.
+python -m scripts.validate_emd_synthetic
+
+# Run the preliminary real EEG smoke test.
+python -m scripts.validate_emd --limit 3
+
+# Run the complete real EEG benchmark.
+python -m scripts.validate_emd
+
+# Generate scientific figures.
+python -m scripts.visualize_emd
+
+# Execute all local regression tests.
+python -m pytest -q
+```
+
+The expected complete local regression count at the
+D7 validation stage is 272 passing tests.
+
+Subsequent team contributions may increase this count.
+
+### Inspecting generated diagnostic files
+
+```bash
+ls -lh results/diagnostics/emd_synthetic_*.csv
+
+ls -lh results/diagnostics/emd_real_*.csv
+
+ls -lh results/figures/emd/
+```
+
+The validation produces eight principal diagnostic
+CSV files and twelve scientific figures.
+
+The optional smoke test generates five additional
+diagnostic files in its separate directory.
+
+The generated outputs remain local and are excluded
+from Git.
+
+### Inspecting the full-dataset validation summary
+
+```python
+import pandas as pd
+
+summary = pd.read_csv(
+    "results/diagnostics/emd_real_summary.csv"
+)
+
+for key, value in summary.iloc[0].items():
+    print(f"{key}: {value}")
+```
+
+Printing individual values preserves the visibility
+of very small floating-point errors that may otherwise
+appear rounded to zero.
+
+### Implications for feature extraction
+
+The BME team extracts spectral, statistical and
+connectivity features from segmented EEG.
+
+The real EEG validation demonstrates substantial
+changes in beta and gamma power after first-IMF removal.
+
+Consequently, the optional EMD configuration may
+modify:
+
+- Absolute band power.
+- Relative band power.
+- Frequency-band power ratios.
+- Signal variance and Hjorth activity.
+- Other statistical signal descriptors.
+- Spectral entropy.
+- Cross-channel connectivity measurements.
+
+The actual effect on all 170 planned features has
+not been evaluated in D7.
+
+These potential consequences must not be interpreted
+as measured improvements or deteriorations in
+classification performance.
+
+### Implications for resting-state normalisation
+
+The D6 normalisation procedure calculates per-subject
+reference statistics from resting feature values.
+
+For the EMD-enabled experimental condition,
+resting and auditory recordings must receive
+consistent preprocessing.
+
+The feature table must be rebuilt under the
+EMD-enabled configuration.
+
+When resting-state normalisation is enabled,
+the reference statistics must be recomputed from
+the correspondingly processed resting features.
+
+Reference statistics from the EMD-disabled condition
+must not automatically be reused for EMD-enabled
+features.
+
+The independent calibration requirements documented
+in D6 continue to apply.
+
+### Implications for subject-wise classification
+
+The optional EMD configuration must be evaluated
+using the agreed subject-wise evaluation protocol.
+
+For a controlled EMD ablation, the comparison should
+hold other relevant settings constant:
+
+- Recording inventory.
+- Classification problem.
+- Conventional filtering.
+- Window duration and overlap.
+- Feature definitions.
+- Resting-state normalisation protocol.
+- Outer subject-wise cross-validation.
+- Inner cross-validation and model-selection protocol.
+- Evaluation metrics.
+
+Any trained scaling, feature selection or model fitting
+must remain contained within the appropriate folds.
+
+The MAT investigation in M6 will determine whether
+the EMD-enabled representation improves the
+specified classification outcomes.
+
+D7 does not perform model selection or classifier
+performance evaluation.
+
+### Scientific limitations
+
+The following limitations apply to D7:
+
+- EMD components are not guaranteed to correspond
+  to distinct physiological sources.
+- The first IMF is not automatically an artifact.
+- IMF order does not guarantee strictly decreasing
+  dominant spectral frequencies.
+- Mode mixing may distribute different oscillatory
+  processes within one component.
+- Transient interference may be distributed across
+  several IMFs.
+- Removing an entire IMF can alter unaffected
+  portions of a recording.
+- EMD components are not necessarily orthogonal.
+- A reduction in standard deviation is not proof
+  of improved signal quality.
+- Removed-component RMS is not confirmed noise RMS.
+- Real EEG has no known artifact-free ground truth.
+- Synthetic interference is not a complete model
+  of physiological muscle activity.
+- Five controlled synthetic scenarios do not establish
+  general EMD effectiveness.
+- Relative spectral changes may be inflated by
+  near-zero baseline power.
+- Four-second Welch windows limit resolution of
+  very slow oscillatory components.
+- Boundary measurements cannot uniquely establish
+  algorithmic boundary distortion.
+- Selected case studies are deliberately extreme.
+- Selected display intervals maximize removed RMS
+  rather than represent typical signal behaviour.
+- Channel-recording observations are not independent
+  participant observations.
+- Descriptive comparisons do not establish statistical
+  significance or equivalence.
+- Computational runtime is hardware and
+  environment dependent.
+- Classification performance remains unverified.
+- Complete production workflow integration remains
+  pending D8.
+
+No additional signal-level baseline correction was
+introduced during D7.
+
+The previously discussed additional baseline-removal
+requirement remains deferred pending methodological
+clarification.
+
+No stimulus-locked ERP analysis or ERP component
+extraction has been performed.
+
+### Scientific justification for the IMF removal rule
+
+The configured candidate removal rule is:
+
+```yaml
+drop_imfs: [0]
+```
+
+The first IMF is investigated because it often
+contains relatively fast oscillatory content.
+
+Such content may include unwanted high-frequency
+interference.
+
+However, the observed synthetic and real EEG results
+demonstrate that first-IMF removal cannot reliably
+distinguish unwanted activity from useful EEG
+information.
+
+Synthetic evidence includes:
+
+- Improved recovery of known references in
+  experiments A, B and E.
+- Degraded complete reference recovery during
+  transient interference in experiment C.
+- Substantial loss of deliberately legitimate
+  beta and gamma activity in experiment D.
+
+Real EEG evidence includes:
+
+- 507 of 960 first IMFs with dominant frequencies
+  below 30 Hz.
+- 148 of 960 first IMFs with dominant frequencies
+  below 13 Hz.
+- Approximately 47.28 percent median beta-power loss.
+- Approximately 99.12 percent median gamma-power loss.
+- Variable changes in alpha and lower-frequency power.
+- Five channel-recording combinations with increased SD.
+
+These results justify retaining first-IMF removal
+as a reproducible experimental ablation.
+
+They do not justify enabling it as the default
+preprocessing operation.
+
+### Final baseline implementation decision
+
+The default configuration remains:
+
+```yaml
+emd:
+  enabled: false
+  drop_imfs: [0]
+```
+
+| Component | Decision |
+|---|---|
+| D2 dataset loading | Unchanged |
+| Conventional D3 filtering | Retained |
+| Optional EMD implementation | Available |
+| Default EMD state | Disabled |
+| Experimental removal rule | First IMF |
+| Decomposition strategy | Independent per channel |
+| Residual component | Always retained |
+| Additional post-EMD filtering | Not introduced |
+| D4 duration cap | Applied after continuous preprocessing |
+| D4 windowing | Unchanged |
+| D5 quality assessment | Existing results retained |
+| D6 feature normalisation | Existing implementation retained |
+| Automatic artifact classification | Not introduced |
+| Automatic recording exclusion | Not introduced |
+| Automatic channel exclusion | Not introduced |
+| Additional signal baseline removal | Deferred pending clarification |
+| ERP analysis | Not performed |
+| Classification effectiveness | Pending M6 |
+| Production workflow integration | Pending D8 |
+
+EMD is an optional signal-modification technique
+for experimental investigation.
+
+It is not described as an established physiological
+artifact-removal method.
+
+### Final D7 validation summary
+
+| Deliverable | Verified result |
+|---|---:|
+| Dedicated D7 tests | 83/83 |
+| Selected acceptance and integration tests | 8/8 |
+| Complete local regression tests | 272/272 |
+| Known cross-validation warnings | 2 |
+| Synthetic experiments | 5 |
+| Synthetic numerical samples | 120,000 |
+| Synthetic IMFs extracted | 51 |
+| Synthetic residual components | 5 |
+| Synthetic mathematical validation | PASS |
+| Real EEG participants | 20/20 |
+| Real EEG recordings | 240/240 |
+| Real EEG channel decompositions | 960/960 |
+| Real EEG numerical values | 23,162,396 |
+| Real EEG IMFs extracted | 10,925 |
+| Real EEG residual components | 960 |
+| Missing first IMFs | 0 |
+| First IMFs removed | 960 |
+| Residual components removed | 0 |
+| Real EEG band-power comparisons | 4,800 |
+| Maximum complete reconstruction error | 4.440892098500626e-16 |
+| Maximum configured removal error | 2.2737367544323206e-13 |
+| Mathematical reconstruction failures | 0 |
+| Configured removal failures | 0 |
+| Nonfinite reconstructed outputs | 0 |
+| Original input preservation | PASS |
+| Original configuration preservation | PASS |
+| Independent channel processing | PASS |
+| Disabled-mode baseline preservation | PASS |
+| Independent diagnostic verification | PASS |
+| Core full-dataset EMD runtime | 91.818106 s |
+| Full validation runtime | 104.685782 s |
+| First IMFs below 13 Hz | 148 |
+| First IMFs below 30 Hz | 507 |
+| Median beta power retained | 52.72% |
+| Median gamma power retained | 0.88% |
+| Synthetic diagnostic CSV files | 3 |
+| Full-dataset real diagnostic CSV files | 5 |
+| Aggregate scientific figures | 6 |
+| Detailed case-study figures | 6 |
+| Scientific figures visually reviewed | 12/12 |
+| Case-study numerical agreement | PASS |
+| Recordings excluded | 0 |
+| Channels excluded | 0 |
+| Default EMD state | Disabled |
+
+The official D7 software acceptance requirements
+have been satisfied.
+
+The mathematical reconstruction requirement is
+verified by automated tests and complete real-data
+validation.
+
+The component-removal rule is configurable and its
+scientific justification is documented.
+
+Runtime has been measured across all recordings.
+
+EMD remains disabled by default.
+
+Its physiological effectiveness and classification
+benefits have not been established.
+
+The optional configuration is available for the
+subsequent M6 experimental evaluation.

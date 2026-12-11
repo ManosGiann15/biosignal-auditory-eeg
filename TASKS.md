@@ -78,7 +78,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 **You hand over:** loader, cleaning code, run script, Colab notebook, README.  
 **You present:** what the data are and how they were cleaned.
 
-- [ ] **D1 · Shared repo and stub data** (2 h)
+- [x] **D1 · Shared repo and stub data** (2 h)
 
   Put the project on GitHub and make **fake data** that looks like the real thing, so the others can start before your code is finished.
 
@@ -90,7 +90,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: S0 · Waiting on you: D6, E1, F2, M3 · Milestone: baseline</sub>
 
-- [ ] **D2 · Download script and loader** (3 h)
+- [x] **D2 · Download script and loader** (3 h)
 
   Get the dataset onto any computer and read it correctly.
 
@@ -148,7 +148,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: D1 · Waiting on you: D8, E5, E8, F9, M6 · Milestone: full pipeline</sub>
 
-- [ ] **D7 · EMD per channel (optional step)** (3 h) ⛔
+- [x] **D7 · EMD per channel (optional step)** (3 h) ⛔
 
   Try empirical mode decomposition (EMD), which splits a signal into fast-to-slow components. The assignment suggests it for cleaning.
 

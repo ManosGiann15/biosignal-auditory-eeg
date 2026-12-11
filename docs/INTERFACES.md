@@ -2180,6 +2180,149 @@ Further mathematical definitions, scientific interpretation,
 participant-level diagnostics, and reproducibility instructions
 are documented in `README.md`.
 
+### D7 implementation — Optional empirical mode decomposition
+
+D7 implements independent empirical mode decomposition (EMD)
+for each EEG channel using the EMD-signal package (PyEMD).
+
+#### Public functions
+
+Module: `src/preprocess/emd.py`
+
+| Function | Contract |
+|---|---|
+| `decompose_channel(channel)` | Accepts a finite one-dimensional signal and returns IMFs of shape `(K, N)` and residue of shape `(N,)`. |
+| `reconstruct_channel(imfs, residue, drop_imfs)` | Reconstructs the signal while excluding the selected zero-based IMF indices and preserving the residue. |
+| `apply_emd(signal, drop_imfs)` | Processes each of the four EEG channels independently and returns a signal of unchanged shape. |
+
+Inputs are not modified. Constant and monotonic channels
+are preserved as residue. Unavailable IMF indices are ignored.
+
+#### Configuration
+
+The existing configuration in `configs/default.yaml` is:
+
+```yaml
+preprocess:
+  emd:
+    enabled: false
+    drop_imfs: [0]
+```
+
+- `enabled: false` preserves conventional D3 preprocessing.
+- `enabled: true` enables independent channel-wise EMD.
+- `drop_imfs: [0]` excludes the first extracted IMF.
+- `drop_imfs: []` retains all IMFs and the residue.
+
+The public `preprocess(signal, fs, config)` interface
+remains unchanged.
+
+#### Pipeline integration
+
+Processing order:
+
+1. Resampling when required.
+2. Linear detrending.
+3. Notch filtering.
+4. Bandpass filtering.
+5. Optional channel-wise EMD.
+6. D4 duration truncation and windowing.
+7. Feature extraction and subsequent D6 normalisation.
+
+EMD does not change the sampling frequency, channel order,
+signal duration or downstream feature-table contract.
+
+#### Component removal rule
+
+The first IMF is selected as a reproducible experimental
+removal rule because early IMFs often contain rapid oscillations.
+
+This does not establish that the first IMF represents noise
+or physiological artifacts.
+
+EMD remains disabled by default because removing the first
+IMF can also remove informative EEG activity.
+
+#### Scientific validation
+
+| Requirement | Verified result |
+|---|---|
+| Dedicated EMD tests | 83/83 passed |
+| Complete local regression tests | 272/272 passed |
+| Controlled synthetic experiments | 5/5 completed |
+| Real EEG recordings | 240/240 |
+| Participants | 20 |
+| Channel decompositions | 960/960 |
+| Numerical EEG values | 23,162,396 |
+| Extracted IMFs | 10,925 |
+| Residues | 960 |
+| Maximum full reconstruction error | 4.44e-16 |
+| Maximum removal reconstruction error | 2.27e-13 |
+| Principal diagnostic CSV files | 8 |
+| Scientific figures | 12 |
+
+Three synthetic experiments improved relative to their
+known clean references, while two degraded.
+
+Real EEG results showed median beta power retention of
+52.72% and median gamma power retention of 0.88%.
+
+The real recordings do not provide known artifact-free
+references. Signal modification must not be interpreted
+as verified physiological artifact removal.
+
+#### Computational performance
+
+The original complete sequential benchmark reported:
+
+- Core EMD runtime: 91.818 seconds.
+- Mean core runtime per recording: 0.383 seconds.
+- Complete validation runtime: 104.686 seconds.
+
+After refactoring, the repeated full benchmark reported:
+
+- Core EMD runtime: 92.300 seconds.
+- Mean core runtime per recording: 0.385 seconds.
+- Complete validation runtime: 105.148 seconds.
+
+These are machine-specific measurements, not guaranteed
+execution times or evidence of a performance difference.
+
+The refactoring preserved the scientific results.
+
+#### Reproducibility
+
+```bash
+python -m pytest -q
+python -m scripts.validate_emd_synthetic
+python -m scripts.validate_emd --limit 3
+python -m scripts.validate_emd
+python -m scripts.visualize_emd
+```
+
+Diagnostic tables are generated in `results/diagnostics/`.
+Scientific figures are generated in `results/figures/emd/`.
+
+Generated outputs are excluded from Git.
+
+#### Downstream requirements
+
+For M6, compare EMD-disabled and EMD-enabled configurations
+using the same subject-wise evaluation protocol.
+
+Features and resting-state reference statistics must be
+recomputed independently for each preprocessing condition.
+
+Classification improvements remain unverified.
+
+D8 production run-command integration remains pending.
+
+No conventional ERP analysis or ERP component extraction
+has been performed.
+
+Further methodology, experimental results and limitations
+are documented in `README.md`.
+
 ## Change log
 
 | What changed | Who | Team told? |
@@ -2189,3 +2332,4 @@ are documented in `README.md`.
 | 2026-12-10 — D5: Implemented dataset-wide EEG quality assessment, channel-specific exploratory SD outlier detection, and matched spectral comparison against Filtered_Data. Assessed all 240 recordings and 960 recording-channel combinations. Compared eight matched reference recordings and generated four diagnostic CSV files and 13 scientific figures. Existing B1-B7 production interface contracts and configuration schema unchanged. No automatic data exclusions introduced. | Giannis (CS-1) | Yes |
 | 2026-12-10 — E3: Added config key `models.<name>` (values to tune per classifier). No function interface changes. | Manos (CS-2) | Not yet |
 | 2026-12-10 — D6: Implemented configurable per-subject resting-state feature normalisation using EX01 and EX02, population SD (ddof=0), and independent participant-feature reference statistics. Added `features.rest_normalise` and the supporting `compute_rest_statistics()` and `normalise_features()` functions. Preserved the existing B3 feature-table contract. Passed 61 D6 unit tests, all four dedicated acceptance tests, and 189 complete regression tests. Validated 14,134 synthetic windows, 170 features, 3,400 subject-feature reference combinations, and 2,402,780 numerical feature values. Generated three diagnostic CSV files and five scientific figures. Real EEG feature validation and D8 integration remain pending. | Giannis (CS-1) | Yes |
+| 2026-12-11 — D7: Implemented optional independent channel-wise EMD, complete reconstruction and configurable first-IMF removal. EMD remains disabled by default. Validated five synthetic experiments, 240 real EEG recordings and 960 channel decompositions. Passed 83 dedicated EMD tests and 272 regression tests. Generated eight principal diagnostic CSV tables and twelve scientific figures. Refactored the D7 implementation while preserving scientific results. Existing preprocessing and feature-table interfaces remain unchanged. M6 classification evaluation and D8 integration remain pending. | Giannis (CS-1) | Yes |

@@ -112,6 +112,11 @@ def bandpass_filter(signal, fs, low_hz, high_hz, order):
 def preprocess(signal, fs, config):
     """Preprocess one EEG recording using the project configuration.
 
+    Optional empirical mode decomposition is applied independently
+    to each channel after conventional filtering when enabled.
+    IMF removal follows the configured zero-based indices.
+    The EMD residue is always preserved.
+
     Parameters
     ----------
     signal : numpy.ndarray
@@ -143,9 +148,12 @@ def preprocess(signal, fs, config):
     low_hz, high_hz = settings["bandpass_hz"]
     filter_order = settings["filter_order"]
 
-    if settings["emd"]["enabled"]:
-        raise NotImplementedError(
-            "EMD preprocessing will be implemented in task D7."
+    emd_settings = settings["emd"]
+    emd_enabled = emd_settings["enabled"]
+
+    if not isinstance(emd_enabled, bool):
+        raise ValueError(
+            "EMD enabled setting must be a Boolean."
         )
 
     if fs / 2 <= high_hz:
@@ -176,6 +184,16 @@ def preprocess(signal, fs, config):
         high_hz,
         filter_order,
     )
+
+    # Optional D7 empirical mode decomposition.
+    # Preserve the existing D3 output when EMD is disabled.
+    if emd_enabled:
+        from src.preprocess.emd import apply_emd
+
+        cleaned = apply_emd(
+            cleaned,
+            emd_settings["drop_imfs"],
+        )
 
     cleaned = validate_signal(cleaned, new_fs)
 

@@ -25,3 +25,6 @@ prompts/
 
 # D6 generated normalisation figures
 /results/figures/normalization/
+
+# D7 generated EMD scientific figures
+/results/figures/emd/
