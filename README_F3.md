@@ -1,4 +1,4 @@
-﻿# F3 – Spectral Ratios and Spectral Entropy
+# F3 – Spectral Ratios and Spectral Entropy
 
 ## Overview
 
@@ -117,4 +117,27 @@ The implementation was checked using:
 | Negative ratios | 0 |
 | Entropy values outside [0, 1] | 0 |
 
+<<<<<<< HEAD
 The numerical validation was performed on the generated dataset.
+=======
+- Correct calculation of spectral ratios.
+- Normalized spectral entropy within [0, 1].
+- Low entropy for concentrated spectral distributions.
+- High entropy for approximately uniform spectral distributions.
+- Independent processing of EEG channels.
+- Handling of invalid or zero-power denominators.
+- No unexpected NaN or infinite feature values.
+
+## Implementation
+
+Source file: `src/features/spectral_ratios.py`
+
+F3 builds on the spectral feature extraction framework established in F2.
+
+## Status
+
+F3 – Band Ratios and Spectral Entropy
+
+Documentation created. Implementation and validation status are tracked separately.
+'@ | Set-Content README_F3.md -Encoding UTF8
+>>>>>>> origin/main
