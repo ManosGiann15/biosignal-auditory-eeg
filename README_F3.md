@@ -1,100 +1,120 @@
-@'
-# F3 – Band Ratios and Spectral Entropy
+﻿# F3 – Spectral Ratios and Spectral Entropy
 
 ## Overview
 
-F3 implements additional EEG spectral features based on the frequency-band power extracted in F2.
+F3 extracts spectral ratios and spectral entropy from EEG signals.
 
-The module calculates three spectral power ratios and normalized spectral entropy independently for each EEG channel.
+It uses the same recordings, channels, sampling frequency, window size and
+window overlap as F2 to ensure consistency between the two feature sets.
 
-## Extracted Features
+## Configuration
 
-Four features are extracted per EEG channel:
+The implementation reuses the configuration defined in F2:
 
-1. Theta/Beta Ratio (TBR)
-2. Theta/Alpha Ratio (TAR)
-3. Alpha/Beta Ratio (ABR)
-4. Normalized Spectral Entropy
+- Sampling frequency: 200 Hz
+- Window duration: 4 seconds
+- Window size: 800 samples
+- Step size: 400 samples (50% overlap)
+- EEG channels: T7, F8, Cz, P4
 
-### 1. Theta/Beta Ratio
+## Spectral power ratios
 
-Measures the relationship between theta and beta band power.
+Three spectral power ratios are calculated for each EEG channel:
 
-Formula:
-
-TBR = Theta Power / Beta Power
-
-### 2. Theta/Alpha Ratio
-
-Measures the relationship between theta and alpha band power.
-
-Formula:
-
-TAR = Theta Power / Alpha Power
-
-### 3. Alpha/Beta Ratio
-
-Measures the relationship between alpha and beta band power.
-
-Formula:
-
-ABR = Alpha Power / Beta Power
-
-### 4. Normalized Spectral Entropy
-
-Measures the distribution of spectral power across frequency bins.
-
-Spectral entropy is calculated using Shannon entropy and normalized to the interval [0, 1].
-
-A lower value indicates a more concentrated spectral distribution, while a higher value indicates a more uniform distribution.
-
-## EEG Channels
-
-All four features are calculated independently for each of the four EEG channels.
-
-Total extracted features: 16.
-
-## Frequency Bands
-
-The frequency bands follow the F2 configuration:
-
-| Band | Frequency Range |
+| Feature | Definition |
 |---|---|
-| Delta | 1–4 Hz |
-| Theta | 4–8 Hz |
-| Alpha | 8–13 Hz |
-| Beta | 13–30 Hz |
-| Gamma | 30–45 Hz |
+| Theta/Beta | Theta power / Beta power |
+| Theta/Alpha | Theta power / Alpha power |
+| Alpha/Beta | Alpha power / Beta power |
+
+Band powers are calculated using the frequency bands defined in F2.
+
+The ratios are calculated independently for each channel.
+
+An epsilon value (1e-30) is used to avoid division by zero when the
+denominator is zero. When both numerator and denominator are zero,
+the resulting ratio is set to zero.
+
+## Spectral entropy
+
+Spectral entropy measures how the power spectrum is distributed across
+frequencies.
+
+The implementation:
+
+1. Uses the frequency range from 1 to 45 Hz.
+2. Normalizes the PSD values to obtain a probability distribution.
+3. Calculates Shannon entropy.
+4. Normalizes the result by the logarithm of the number of frequency bins.
+
+The resulting entropy values are between 0 and 1.
+
+- Values closer to 0 indicate a more concentrated power spectrum.
+- Values closer to 1 indicate a more distributed power spectrum.
+
+## Output features
+
+F3 generates 16 numerical features per EEG window:
+
+- 3 spectral ratios × 4 channels = 12 features.
+- 1 spectral entropy × 4 channels = 4 features.
+
+Feature names follow these conventions:
+
+- `ratio__CHANNEL__theta_beta`
+- `ratio__CHANNEL__theta_alpha`
+- `ratio__CHANNEL__alpha_beta`
+- `entropy__CHANNEL`
+
+The output also includes the same five metadata columns as F2:
+
+- `subject`
+- `experiment`
+- `condition`
+- `session`
+- `window`
+
+Therefore, the output contains 21 columns in total.
+
+## Output file
+
+The generated feature table is saved to:
+
+`results/features_f3.parquet`
+
+## Execution
+
+Run the module from the repository root:
+
+```bash
+python -m src.features.spectral_ratios
+```
 
 ## Validation
 
-The F3 implementation is evaluated using synthetic EEG signals.
+The implementation was checked using:
 
-Expected validation cases include:
+- Python syntax compilation.
+- A synthetic 10 Hz sinusoidal signal.
+- Full execution on 240 recordings.
+- Comparison with the F2 output.
+- Numerical validation of all F3 features.
 
-- A 10 Hz sinusoidal signal.
-- White noise.
-- A two-frequency signal with a known band-power relationship.
+### Validation results
 
-Validation checks include:
+| Check | Result |
+|---|---:|
+| Recordings processed | 240 |
+| EEG windows | 14,234 |
+| Metadata columns | 5 |
+| Feature columns | 16 |
+| Total columns | 21 |
+| F2 and F3 row counts match | Yes |
+| F2 and F3 metadata match | Yes |
+| NaN values | 0 |
+| Infinite values | 0 |
+| Ratios above 1e6 | 0 |
+| Negative ratios | 0 |
+| Entropy values outside [0, 1] | 0 |
 
-- Correct calculation of spectral ratios.
-- Normalized spectral entropy within [0, 1].
-- Low entropy for concentrated spectral distributions.
-- High entropy for approximately uniform spectral distributions.
-- Independent processing of EEG channels.
-- Handling of invalid or zero-power denominators.
-- No unexpected NaN or infinite feature values.
-
-## Implementation
-
-Source file: `src/features/spectral_ratios.py`
-
-F3 builds on the spectral feature extraction framework established in F2.
-
-## Status
-
-F3 – Band Ratios and Spectral Entropy
-
-Documentation created. Implementation and validation status are tracked separately.
-'@ | Set-Content README_F3.md -Encoding UTF8
+The numerical validation was performed on the generated dataset.

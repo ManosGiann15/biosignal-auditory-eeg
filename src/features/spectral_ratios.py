@@ -64,6 +64,9 @@ def calculate_psd(signal):
         scaling="density",
     )
 
+    if not np.all(np.isfinite(psd)):
+        raise ValueError("PSD contains NaN or infinity.")
+
     return frequencies, psd
 
 
@@ -74,6 +77,21 @@ def calculate_psd(signal):
 def calculate_band_powers(frequencies, psd):
     """Calculate absolute power for each EEG frequency band."""
 
+    frequencies = np.asarray(frequencies, dtype=np.float64)
+    psd = np.asarray(psd, dtype=np.float64)
+
+    if frequencies.ndim != 1 or psd.ndim != 1:
+        raise ValueError("Frequencies and PSD must be 1D arrays.")
+
+    if frequencies.shape != psd.shape:
+        raise ValueError("Frequencies and PSD must have equal shapes.")
+
+    if not np.all(np.isfinite(frequencies)):
+        raise ValueError("Frequencies contain NaN or infinity.")
+
+    if not np.all(np.isfinite(psd)) or np.any(psd < 0):
+        raise ValueError("PSD must contain finite nonnegative values.")
+
     powers = {}
 
     for band, (low, high) in FREQUENCY_BANDS.items():
@@ -83,10 +101,13 @@ def calculate_band_powers(frequencies, psd):
             & (frequencies <= high)
         )
 
-        power = trapezoid(
-            psd[mask],
-            frequencies[mask],
-        )
+        if np.count_nonzero(mask) < 2:
+            power = 0.0
+        else:
+            power = trapezoid(
+                psd[mask],
+                frequencies[mask],
+            )
 
         powers[band] = max(float(power), 0.0)
 
@@ -106,10 +127,30 @@ def calculate_band_ratios(band_powers):
         RATIO_DEFINITIONS.items()
     ):
 
-        ratio = (
-            band_powers[numerator]
-            / max(band_powers[denominator], EPSILON)
-        )
+        numerator_power = float(band_powers[numerator])
+        denominator_power = float(band_powers[denominator])
+
+        if (
+            not np.isfinite(numerator_power)
+            or not np.isfinite(denominator_power)
+            or numerator_power < 0
+            or denominator_power < 0
+        ):
+            raise ValueError(
+                "Band powers must be finite and nonnegative."
+            )
+
+        if numerator_power == 0.0 and denominator_power == 0.0:
+            ratio = 0.0
+
+        elif denominator_power == 0.0:
+            ratio = numerator_power / EPSILON
+
+        else:
+            ratio = numerator_power / denominator_power
+
+        if not np.isfinite(ratio):
+            raise ValueError("Band ratio produced NaN or infinity.")
 
         features[f"ratio__{ratio_name}"] = float(ratio)
 
@@ -121,7 +162,22 @@ def calculate_band_ratios(band_powers):
 # ==================================================
 
 def calculate_spectral_entropy(frequencies, psd):
-    """Calculate normalized spectral entropy in the 1–45 Hz range."""
+    """Calculate normalized Shannon spectral entropy in the 1-45 Hz range."""
+
+    frequencies = np.asarray(frequencies, dtype=np.float64)
+    psd = np.asarray(psd, dtype=np.float64)
+
+    if frequencies.ndim != 1 or psd.ndim != 1:
+        raise ValueError("Frequencies and PSD must be 1D arrays.")
+
+    if frequencies.shape != psd.shape:
+        raise ValueError("Frequencies and PSD must have equal shapes.")
+
+    if not np.all(np.isfinite(frequencies)):
+        raise ValueError("Frequencies contain NaN or infinity.")
+
+    if not np.all(np.isfinite(psd)) or np.any(psd < 0):
+        raise ValueError("PSD must contain finite nonnegative values.")
 
     low, high = ENTROPY_FREQUENCY_RANGE
 
@@ -132,30 +188,37 @@ def calculate_spectral_entropy(frequencies, psd):
 
     spectral_power = psd[mask]
 
-    total_power = np.sum(spectral_power)
-
-    if total_power <= 0:
-        return 0.0
-
-    # Normalize PSD values into probabilities.
-    probabilities = spectral_power / total_power
-
-    # Remove zero probabilities to avoid log(0).
-    probabilities = probabilities[probabilities > 0]
-
-    entropy = -np.sum(
-        probabilities * np.log(probabilities)
-    )
-
-    # Normalize entropy to the interval [0, 1].
     number_of_bins = len(spectral_power)
 
     if number_of_bins <= 1:
         return 0.0
 
+    total_power = float(np.sum(spectral_power))
+
+    if total_power <= 0:
+        return 0.0
+
+    probabilities = spectral_power / total_power
+
+    positive_probabilities = probabilities[
+        probabilities > 0
+    ]
+
+    entropy = -np.sum(
+        positive_probabilities
+        * np.log(positive_probabilities)
+    )
+
     normalized_entropy = entropy / np.log(number_of_bins)
 
-    return float(normalized_entropy)
+    normalized_entropy = float(
+        np.clip(normalized_entropy, 0.0, 1.0)
+    )
+
+    if not np.isfinite(normalized_entropy):
+        raise ValueError("Spectral entropy produced NaN or infinity.")
+
+    return normalized_entropy
 
 
 # ==================================================
@@ -163,7 +226,7 @@ def calculate_spectral_entropy(frequencies, psd):
 # ==================================================
 
 def extract_f3_features(signal):
-    """Extract band ratios and spectral entropy from one EEG window."""
+    """Extract three band ratios and spectral entropy."""
 
     frequencies, psd = calculate_psd(signal)
 
@@ -187,6 +250,9 @@ def extract_f3_features(signal):
 
     features["entropy"] = entropy
 
+    if not np.all(np.isfinite(list(features.values()))):
+        raise ValueError("F3 features contain NaN or infinity.")
+
     return features
 
 
@@ -197,11 +263,36 @@ def extract_f3_features(signal):
 def build_feature_table(recordings):
     """Create one F3 feature row per EEG window."""
 
+    if not isinstance(recordings, pd.DataFrame):
+        raise TypeError("Recordings must be a pandas DataFrame.")
+
+    required_columns = {
+        "path",
+        "subject",
+        "experiment",
+        "session",
+    }
+
+    missing_columns = required_columns - set(recordings.columns)
+
+    if missing_columns:
+        raise ValueError(
+            f"Missing recording columns: {sorted(missing_columns)}"
+        )
+
     rows = []
 
     for _, recording in recordings.iterrows():
 
         signal = load_signal(recording["path"])
+
+        if (
+            signal.ndim != 2
+            or signal.shape[0] != len(CHANNELS)
+        ):
+            raise ValueError(
+                f"Expected {len(CHANNELS)} EEG channels."
+            )
 
         experiment = int(recording["experiment"])
 
@@ -240,29 +331,24 @@ def build_feature_table(recordings):
                     channel_signal
                 )
 
-                for feature_name, value in channel_features.items():
+                for ratio_name in RATIO_DEFINITIONS:
 
-                    if feature_name.startswith("ratio__"):
+                    column_name = (
+                        f"ratio__{channel}__{ratio_name}"
+                    )
 
-                        ratio_name = feature_name.split(
-                            "__", 1
-                        )[1]
+                    row[column_name] = channel_features[
+                        f"ratio__{ratio_name}"
+                    ]
 
-                        column_name = (
-                            f"ratio__{channel}__{ratio_name}"
-                        )
-
-                    else:
-
-                        column_name = f"entropy__{channel}"
-
-                    row[column_name] = value
+                row[f"entropy__{channel}"] = (
+                    channel_features["entropy"]
+                )
 
             rows.append(row)
 
             window_number += 1
 
-    # Expected feature columns.
     feature_columns = [
         f"ratio__{channel}__{ratio}"
         for channel in CHANNELS
@@ -308,19 +394,24 @@ def main():
 
     features.to_parquet(output_path, index=False)
 
+    feature_columns = [
+        column
+        for column in features.columns
+        if column not in METADATA_COLUMNS
+    ]
+
     print("\nF3 COMPLETED")
     print(f"Windows analysed: {len(features)}")
     print(f"Metadata columns: {len(METADATA_COLUMNS)}")
-    print(
-        f"Feature columns: "
-        f"{len(features.columns) - len(METADATA_COLUMNS)}"
-    )
+    print(f"Feature columns: {len(feature_columns)}")
     print(f"Total columns: {len(features.columns)}")
     print(f"Saved to: {output_path}")
 
     print("\nFeature prefixes:")
+
     print(
-        features.columns.to_series()
+        features[feature_columns]
+        .columns.to_series()
         .str.split("__")
         .str[0]
         .value_counts()
@@ -328,8 +419,9 @@ def main():
     )
 
     print("\nFeature preview:")
+
     print(
-        features.drop(columns=METADATA_COLUMNS)
+        features[feature_columns]
         .head(5)
         .round(4)
         .to_string(index=False)
