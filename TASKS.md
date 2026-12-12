@@ -531,7 +531,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: MAT · Wait for: S0 · Waiting on you: E5, F9, M3 · Milestone: baseline</sub>
 
-- [ ] **M3 · (b) vs (c) paired test on stub metrics** (3 h)
+- [x] **M3 · (b) vs (c) paired test on stub metrics** (3 h)
 
   The assignment asks whether in-ear or bone conduction makes music types easier to tell apart. Prepare that test on fake data.
 
