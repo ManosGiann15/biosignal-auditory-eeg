@@ -1,0 +1,46 @@
+# Shared matplotlib style for every figure in the report (task M1, owner: MAT).
+# Load it with `from src.figure_style import use_style; use_style()`.
+# Sizes are chosen for an A4 page with 2.5 cm margins (text width about 16 cm = 6.3 in).
+
+# --- Size and export ---
+figure.figsize: 6.3, 3.5
+figure.dpi: 100
+figure.constrained_layout.use: True
+savefig.dpi: 300
+savefig.bbox: tight
+savefig.pad_inches: 0.02
+savefig.facecolor: white
+pdf.fonttype: 42
+ps.fonttype: 42
+
+# --- Fonts (DejaVu Sans ships with matplotlib, so Colab looks the same) ---
+font.family: sans-serif
+font.sans-serif: DejaVu Sans, Arial, Helvetica
+font.size: 9
+axes.titlesize: 10
+axes.labelsize: 9
+xtick.labelsize: 8
+ytick.labelsize: 8
+legend.fontsize: 8
+figure.titlesize: 11
+
+# --- Axes ---
+axes.spines.top: False
+axes.spines.right: False
+axes.linewidth: 0.8
+axes.grid: True
+axes.grid.axis: y
+grid.color: 0.85
+grid.linewidth: 0.6
+axes.axisbelow: True
+axes.titlelocation: left
+
+# --- Lines, markers, legend ---
+lines.linewidth: 1.5
+lines.markersize: 5
+legend.frameon: False
+errorbar.capsize: 2
+
+# --- Colours: Okabe-Ito colour-blind-safe cycle; viridis for heat maps ---
+axes.prop_cycle: cycler('color', ['000000', 'E69F00', '56B4E9', '009E73', 'F0E442', '0072B2', 'D55E00', 'CC79A7'])
+image.cmap: viridis
