@@ -366,7 +366,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 **You hand over:** feature code, feature list, per-feature statistics.  
 **You present:** which features were used and what differs.
 
-- [ ] **F1 · Feature dictionary and band limits** (2 h)
+- [x] **F1 · Feature dictionary and band limits** (2 h)
 
   List every number you will compute from the EEG and what it means. This is the plan for your code and the base for NUR's interpretation.
 
@@ -377,7 +377,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: S0 · Waiting on you: F2, N5 · Milestone: baseline</sub>
 
-- [ ] **F2 · Band power and feature-table builder** (3 h) ⛔
+- [x] **F2 · Band power and feature-table builder** (3 h) ⛔
 
   The most important features: how strong each brain rhythm is in each channel.
 
@@ -389,7 +389,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: D1, F1 · Waiting on you: E4, F3, F4, F5 · Milestone: baseline</sub>
 
-- [ ] **F3 · Band ratios and spectral entropy** (2 h)
+- [x] **F3 · Band ratios and spectral entropy** (2 h)
 
   Two summaries of the spectrum: which rhythms dominate, and how spread out the activity is.
 
