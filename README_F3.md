@@ -1,4 +1,4 @@
-@'
+
 # F3 – Band Ratios and Spectral Entropy
 
 ## Overview
