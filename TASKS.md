@@ -507,7 +507,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 **You hand over:** figure style, analysis plan, ablations, statistics, importance ranking.  
 **You present:** the experiments and the in-ear vs bone answer.
 
-- [ ] **M1 · Shared figure style** (2 h)
+- [x] **M1 · Shared figure style** (2 h)
 
   Make all figures look like they belong to one report. Do this early so others use it from the start.
 
