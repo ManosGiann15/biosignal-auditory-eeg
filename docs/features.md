@@ -1,4 +1,4 @@
-﻿# EEG Feature Dictionary
+# EEG Feature Dictionary
 
 ## 1. Purpose and conventions
 
@@ -612,37 +612,3 @@ is considered final. The feature names and counts above remain fixed
 by the B3 interface contract.
 
 ---
-
-## 10. Implementation conventions requiring team confirmation
-
-The interface document defines the feature families, column names,
-frequency bands and feature counts. It does not specify every
-mathematical implementation detail.
-
-The following conventions are documented as proposed choices and
-must be checked against the actual implementation and agreed by BME:
-
-| Feature | Proposed convention to confirm |
-|---|---|
-| Absolute power | Welch PSD followed by numerical integration and log10 |
-| Relative power | Band power divided by total power over 1–45 Hz |
-| Ratios | Linear band-power ratios, before logarithmic transformation |
-| Spectral entropy | Normalized Shannon entropy using base-2 logarithms |
-| Hjorth | Variance and consecutive-sample first differences |
-| Standard deviation | Population standard deviation (`ddof=0`) |
-| Kurtosis | Fisher excess kurtosis (Gaussian reference = 0) |
-| Coherence | Magnitude-squared coherence, averaged within each band |
-| PLV | Hilbert-transform phase difference after bandpass filtering |
-| wPLI | Absolute mean imaginary cross-spectrum divided by mean absolute imaginary cross-spectrum |
-
-The implementation must also document and use consistent values for:
-
-- Welch segment length, overlap and window function.
-- Frequency-bin selection at band boundaries.
-- Bandpass filter type, order and phase behaviour for PLV.
-- The frequency-bin and segment averaging procedure for wPLI.
-- Numerical safeguards for zero denominators and zero variance.
-
-These choices must be reviewed with the team before implementation
-is considered final. The feature names and counts above remain fixed
-by the B3 interface contract.
