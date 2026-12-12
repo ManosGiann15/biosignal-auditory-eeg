@@ -1,0 +1,17 @@
+# Ablation plan (tasks M4, M5, M6; docs/analysis_plan.md, Section 5).
+# Each ablation changes some settings of configs/default.yaml; everything else stays at the default.
+# Run: py -m src.ablation <feature table> --results <output folder>
+
+problems: [a, b, c]
+models: [logreg]        # add lda, svm, rf when E5 adds them
+features: all
+
+ablations:
+  default: {}
+  w2_o0:  {window: {length_s: 2.0, overlap: 0.0}}
+  w2_o50: {window: {length_s: 2.0, overlap: 0.5}}
+  w4_o0:  {window: {length_s: 4.0, overlap: 0.0}}
+  w8_o0:  {window: {length_s: 8.0, overlap: 0.0}}
+  w8_o50: {window: {length_s: 8.0, overlap: 0.5}}
+  emdon:  {preprocess: {emd: {enabled: true}}}
+  norest: {features: {rest_normalise: false}}

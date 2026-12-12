@@ -519,7 +519,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: MAT · Wait for: S0 · Waiting on you: D9, E9, F10, N10 · Milestone: baseline</sub>
 
-- [ ] **M2 · Analysis plan** (3 h)
+- [x] **M2 · Analysis plan** (3 h)
 
   Write down **before seeing results** how they will be judged, so nobody picks the test that looks best.
 
@@ -543,7 +543,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: MAT · Wait for: M2, D1 · Waiting on you: M9 · Milestone: full pipeline</sub>
 
-- [ ] **M4 · Ablation runner** (2 h)
+- [X] **M4 · Ablation runner** (2 h)
 
   An ablation means changing one setting at a time to see what it does. Build the tool that does it.
 
