@@ -18,6 +18,10 @@ Alpha rises when the eyes close in most subjects, on all four channels.
 This is the expected alpha reactivity, and it is larger at Cz and P4 than at T7 and F8.
 A few subjects show no rise or a decrease.
 
+![Relative alpha power per subject, eyes open vs closed](figures/alpha_eyes.png)
+
+*Relative alpha power per subject (one line each), eyes open vs closed.*
+
 ## 2. Muscle noise and eye movements
 
 **Muscle.** Relative gamma is higher at T7/F8 than at Cz/P4 in 18 of 20 subjects
@@ -53,6 +57,11 @@ compared within each subject.
   Both lie above the 45 Hz cut-off of the preprocessing.
 
 No interference specific to the bone-conduction device was detected.
+
+![Median spectra, bone conduction vs in-ear](figures/bone_vs_inear_spectra.png)
+
+*Median spectra across subjects, in-ear (solid) and bone conduction (dashed). The grey area
+lies above the 45 Hz cut-off of the preprocessing.*
 
 ## Limitations
 
