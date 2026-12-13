@@ -1,5 +1,5 @@
-
-# F3 – Band Ratios and Spectral Entropy
+﻿
+# F3 β€“ Band Ratios and Spectral Entropy
 
 ## Overview
 
@@ -60,11 +60,11 @@ The frequency bands follow the F2 configuration:
 
 | Band | Frequency Range |
 |---|---|
-| Delta | 1–4 Hz |
-| Theta | 4–8 Hz |
-| Alpha | 8–13 Hz |
-| Beta | 13–30 Hz |
-| Gamma | 30–45 Hz |
+| Delta | 1β€“4 Hz |
+| Theta | 4β€“8 Hz |
+| Alpha | 8β€“13 Hz |
+| Beta | 13β€“30 Hz |
+| Gamma | 30β€“45 Hz |
 
 ## Validation
 
@@ -94,7 +94,6 @@ F3 builds on the spectral feature extraction framework established in F2.
 
 ## Status
 
-F3 – Band Ratios and Spectral Entropy
+F3 β€“ Band Ratios and Spectral Entropy
 
 Documentation created. Implementation and validation status are tracked separately.
-'@ | Set-Content README_F3.md -Encoding UTF8
