@@ -283,7 +283,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-2 · Wait for: E4, F7, D6, M2 · Waiting on you: E7, E9, M5, M6, M7, M8, M9 · Milestone: full pipeline</sub>
 
-- [ ] **E6 · Permutation test** (3 h) ⛔
+- [x] **E6 · Permutation test** (3 h) ⛔
 
   A way to answer: could this score have happened by luck?
 
