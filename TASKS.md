@@ -411,7 +411,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: F2 · Waiting on you: F7 · Milestone: full pipeline</sub>
 
-- [ ] **F5 · Coherence and PLV** (3 h)
+- [x] **F5 · Coherence and PLV** (3 h)
 
   Measure how much two electrodes act **together** (functional connectivity).
 
