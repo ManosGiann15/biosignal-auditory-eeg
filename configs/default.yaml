@@ -39,6 +39,22 @@ models:
   logreg:
     k: [10, 20, 40, all]
     C: [0.01, 0.1, 1.0, 10.0]
+  lda:
+    k: [10, 20, 40, all]
+    shrinkage: [auto, 0.1, 0.5]
+  svm:
+    k: [20, all]
+    C: [0.1, 1.0, 10.0]
+    gamma: [scale, 0.001]
+  rf:
+    k: [20, all]
+    n_estimators: [200]
+    max_depth: [null, 5]
+    min_samples_leaf: [1, 5]
+  knn:
+    k: [10, 20, 40, all]        # features kept, not neighbours
+    n_neighbors: [5, 15, 31]
+    weights: [uniform, distance]
 
 permutation:
   n: 500

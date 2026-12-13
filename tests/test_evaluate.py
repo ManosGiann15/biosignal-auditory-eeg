@@ -1,8 +1,11 @@
 """Tests for the evaluation part (CS-2): splits, model, metrics and experiment run."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 from sklearn.feature_selection import SelectKBest
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold, KFold
@@ -278,10 +281,18 @@ def test_per_subject_table_has_both_levels():
 
 def fake_config(results_dir):
     return {
+        "seed": 42,
         "paths": {"results": str(results_dir)},
         "cv": {"inner_splits": 3, "n_jobs": 1},
         "features": {"rest_normalise": False, "rest_experiments": [1, 2]},
-        "models": {"logreg": {"k": [2, "all"], "C": [1.0]}},
+        "models": {
+            "logreg": {"k": [2, "all"], "C": [1.0]},
+            "lda": {"k": [2, "all"], "shrinkage": ["auto"]},
+            "svm": {"k": ["all"], "C": [1.0], "gamma": ["scale"]},
+            "rf": {"k": ["all"], "n_estimators": [20], "max_depth": [None],
+                   "min_samples_leaf": [1]},
+            "knn": {"k": ["all"], "n_neighbors": [5], "weights": ["uniform"]},
+        },
     }
 
 
@@ -380,3 +391,48 @@ def test_rest_problems_are_not_normalised_to_themselves(tmp_path, problem):
     run_experiment(fake_table(), problem, "all", "logreg", config)
 
     assert (tmp_path / f"{problem}__all__logreg__none.csv").exists()
+
+
+# --- the classifiers (E5) ---
+
+MODELS = ["logreg", "lda", "svm", "rf", "knn"]
+
+
+def table_with_a_clue():
+    """fake_table where each class of problem (b) raises its own feature."""
+    table = fake_table()
+    features = [c for c in table.columns if "__" in c]
+    for experiment, feature in zip((5, 6, 7), features):
+        table.loc[table["experiment"] == experiment, feature] += 5.0
+    return table
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_the_real_settings_fit_the_pipeline(model):
+    config = yaml.safe_load(Path("configs/default.yaml").read_text(encoding="utf-8"))
+
+    pipeline, grid = build(model, config)
+
+    assert [name for name, _ in pipeline.steps] == ["scale", "select", "clf"]
+    assert set(grid) <= set(pipeline.get_params())  # no misspelled setting
+    assert "select__k" in grid and len(grid) > 1
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_every_model_learns_an_obvious_clue(model, tmp_path):
+    predictions, scores = run_experiment(table_with_a_clue(), "b", "all", model,
+                                         fake_config(tmp_path))
+
+    assert scores[scores["level"] == "window"]["accuracy"].mean() > 0.8
+    probabilities = predictions[["score_0", "score_1", "score_2"]].to_numpy()
+    np.testing.assert_allclose(probabilities.sum(axis=1), 1.0)
+    # the predicted class is the one with the highest score (the tie-break relies on it)
+    assert (predictions["y_pred"] == probabilities.argmax(axis=1)).all()
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_every_model_gives_the_same_result_twice(model, tmp_path):
+    first, _ = run_experiment(table_with_a_clue(), "b", "all", model, fake_config(tmp_path))
+    second, _ = run_experiment(table_with_a_clue(), "b", "all", model, fake_config(tmp_path))
+
+    pd.testing.assert_frame_equal(first, second)
