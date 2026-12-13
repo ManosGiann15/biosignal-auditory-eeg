@@ -78,47 +78,41 @@ def extract_bandpower_features(signal):
         scaling="density",
     )
 
-    # Total power over 1–45 Hz.
-    total_mask = (
-        (frequencies >= 1.0)
-        & (frequencies <= 45.0)
-    )
+    def integrate_band(low, high):
+        """Integrate PSD over exact band limits using linear interpolation."""
+        interior = (frequencies > low) & (frequencies < high)
 
-    total_power = trapezoid(
-        psd[total_mask],
-        frequencies[total_mask],
-    )
+        band_frequencies = np.concatenate(
+            ([low], frequencies[interior], [high])
+        )
+        band_psd = np.interp(
+            band_frequencies,
+            frequencies,
+            psd,
+        )
+
+        return float(trapezoid(band_psd, band_frequencies))
+
+    total_power = integrate_band(1.0, 45.0)
 
     features = {}
 
-    for band, (low, high) in FREQUENCY_BANDS.items():
+    bands = list(FREQUENCY_BANDS.items())
 
-        # Include both frequency boundaries.
-        mask = (
-            (frequencies >= low)
-            & (frequencies <= high)
-        )
+    for index, (band, (low, high)) in enumerate(bands):
+        power = integrate_band(low, high)
 
-        power = trapezoid(
-            psd[mask],
-            frequencies[mask],
-        )
-
-        # Absolute power in log10 scale.
         features[f"abspower__{band}"] = np.log10(
-            max(float(power), 1e-30)
+            max(power, 1e-30)
         )
 
-        # Relative power as a proportion (0–1).
         relative_power = (
             power / total_power
             if total_power > 0
             else 0.0
         )
 
-        features[f"relpower__{band}"] = float(
-            relative_power
-        )
+        features[f"relpower__{band}"] = relative_power
 
     return features
 

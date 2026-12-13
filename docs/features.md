@@ -612,3 +612,48 @@ is considered final. The feature names and counts above remain fixed
 by the B3 interface contract.
 
 ---
+
+## 11. F1 feature-family dictionary
+
+This table is the master reference for the features, their formulas, parameters,
+column naming conventions, interpretation and limitations.
+
+### Shared parameters
+
+- Sampling frequency: 200 Hz.
+- Window length: 4 seconds (800 samples).
+- Window overlap: 50%.
+- Spectral analysis range: 1–45 Hz.
+- Channels: T7, F8, Cz, P4.
+- Channel pairs: T7-F8, T7-Cz, T7-P4, F8-Cz, F8-P4, Cz-P4.
+- Bands: delta [1,4], theta [4,8], alpha [8,13], beta [13,30],
+  gamma [30,45] Hz, integrated over their exact frequency limits.
+- PSD values at band edges are obtained by linear interpolation.
+- Band power is calculated using trapezoidal integration.
+- Adjacent bands share only their common endpoint; their integration
+  intervals do not overlap.
+- Spectral band powers are calculated from the power spectral density (PSD).
+- Welch segment length, segment overlap and window type must be specified
+  by the F2 implementation and kept consistent across all spectral features.
+
+| Family | Formula | Parameters | Column names | What it measures | Caveats |
+|---|---|---|---|---|---|
+| `abspower` | `log10(∫ PSD(f) df)` within each band | Welch PSD; 5 bands; 4 channels | `abspower__{channel}__{band}` (20) | Absolute signal power in each frequency band | Logarithm requires positive power; define a numerical safeguard for zero or near-zero power. |
+| `relpower` | `band_power / total_power_1_45Hz` | Same PSD and bands; total range 1–45 Hz | `relpower__{channel}__{band}` (20) | Proportion of total spectral power in each band | Undefined when total power is zero; values depend on the selected frequency range. |
+| `ratio` | `theta/beta`, `theta/alpha`, `alpha/beta` using linear band powers | 3 ratios per channel | `ratio__{channel}__{theta_beta\|theta_alpha\|alpha_beta}` (12) | Relative balance between selected frequency bands | Denominators can be zero or very small; calculate ratios before logarithmic conversion. |
+| `entropy` | `-Σ pᵢ log2(pᵢ) / log2(N)`, where `pᵢ` is normalized PSD | PSD bins in 1–45 Hz; 4 channels | `entropy__{channel}__spectral` (4) | Normalized spectral entropy; higher values indicate a more dispersed spectrum | Requires a non-zero PSD sum; the result depends on frequency resolution and the number of bins. |
+| `hjorth` | Activity = `var(x)`; Mobility = `sqrt(var(dx)/var(x))`; Complexity = `Mobility(dx)/Mobility(x)` | Time-domain signal and first difference; 3 measures per channel | `hjorth__{channel}__{activity\|mobility\|complexity}` (12) | Signal power, relative rate of change and change in signal mobility | Zero variance or zero derivative variance can make ratios undefined; units differ between measures. |
+| `stats` | Population standard deviation, skewness and Fisher excess kurtosis | Time-domain samples; 3 measures per channel | `stats__{channel}__{std\|skew\|kurtosis}` (12) | Signal dispersion, asymmetry and tail/heaviness characteristics | Skewness and kurtosis are unreliable or undefined for constant or very short signals. |
+| `coh` | Mean magnitude-squared coherence, `|Sxy(f)|² / (Sxx(f) Syy(f))`, within each band | Welch cross-spectral estimates; 6 pairs; 5 bands | `coh__{pair}__{band}` (30) | Linear frequency-domain coupling between two channels | Estimates depend on segment length and averaging; coherence does not establish causality. |
+| `plv` | `|mean(exp(j(φx(t)-φy(t))))|` within each band | Band-pass filtering, Hilbert phase and 6 pairs × 5 bands | `plv__{pair}__{band}` (30) | Consistency of phase difference between two channels | Sensitive to filtering choices and phase estimation quality; does not measure coupling strength. |
+| `wpli` | `|mean(Im(Sxy))| / mean(|Im(Sxy)|)` within each band | Imaginary cross-spectrum; 6 pairs × 5 bands | `wpli__{pair}__{band}` (30) | Consistency of the lagged, non-zero imaginary component of coupling | Undefined when the denominator is zero; depends on spectral estimation and averaging. |
+
+### Feature-count check
+
+- Channel families: `abspower` (20), `relpower` (20), `ratio` (12),
+  `entropy` (4), `hjorth` (12), `stats` (12).
+- Pair families: `coh` (30), `plv` (30), `wpli` (30).
+- Total: 170 feature columns.
+- `bandpower` feature set: `abspower` + `relpower` = 40 columns.
+- `all` feature set: all nine families = 170 columns.
+
