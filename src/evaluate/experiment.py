@@ -12,52 +12,61 @@ import yaml
 from src.evaluate.cv import run_nested_cv
 from src.evaluate.metrics import per_subject_metrics
 from src.models.pipeline import build
+from src.preprocess.normalization import normalise_features
 
 FEATURE_SETS = {"bandpower": ("abspower__", "relpower__"), "all": ""}
+# These are tested on the rest recordings themselves, so rest cannot also be their
+# reference (INTERFACES, D6; the team still has to decide their final protocol).
+REST_PROBLEMS = {"control", "drift"}
 
 
-def select_problem(table, problem) -> tuple[pd.DataFrame, pd.Series]:
+def select_problem(table, problem):
     """Rows used by one problem, and their class labels (INTERFACES B1)."""
     experiment, session = table["experiment"], table["session"]
     labels = {
         "a": experiment.map({5: 0, 6: 0, 7: 0, 8: 1, 9: 1, 10: 1}),
         "b": experiment.map({5: 0, 6: 1, 7: 2}),
         "c": experiment.map({8: 0, 9: 1, 10: 2}),
-        "control": experiment.map({1: 0, 2: 1}), # open or closed eyes
-        "drift": session.map({1: 0, 3: 1}).where(experiment == 1), # when the task is the same, does the signal drift over time? 
+        "control": experiment.map({1: 0, 2: 1}),  # eyes open vs closed
+        "drift": session.map({1: 0, 3: 1}).where(experiment == 1),  # first vs third rest session
     }[problem]  # rows that the problem does not use get no label
 
     used = labels.notna()
     return table[used], labels[used].astype(int)
 
 
-def run_experiment(table, problem, features, model_name, config, tag="") -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Cross-validate one model on one problem; write predictions, scores, summary."""
-    rows, y = select_problem(table, problem)
+def run_experiment(table, problem, features, model_name, config, tag=""):
+    """Cross-validate one model on one problem; write predictions, scores and summary."""
     columns = [c for c in table.columns
                if "__" in c and c.startswith(FEATURE_SETS[features])]
+
+    norm = "none"
+    if config["features"]["rest_normalise"] and problem not in REST_PROBLEMS:
+        norm = "rest"
+        # must happen before select_problem, which drops the rest recordings
+        table = normalise_features(table, columns, config)
+    rows, y = select_problem(table, problem)
 
     pipeline, param_grid = build(model_name, config)
     out = run_nested_cv(rows[columns], y, rows["subject"],
                         pipeline, param_grid, config["cv"])
 
-    # run_nested_cv keeps the input row order, so the ids line up by position
-    ids = rows[["experiment", "session", "window"]].reset_index(drop=True)
-    predictions = pd.concat([out["subject"], ids, out.drop(columns="subject")], axis=1)
+    # out has the same row order as rows, so the ids can be joined by position
+    ids = rows[["subject", "experiment", "session", "window"]].reset_index(drop=True)
+    predictions = ids.join(out.drop(columns="subject"))
     scores = per_subject_metrics(predictions)
 
-    norm = "none"  # shortcut: no rest normalisation, add it when D6 exists
     run = f"{problem}__{features}__{model_name}__{norm}" + (f"__{tag}" if tag else "")
 
-    # mean and SD across the left-out subjects
-    stats = scores.drop(columns="subject").groupby("level").agg(["mean", "std"])
-    stats.columns = [f"{m}_{'sd' if s == 'std' else s}" for m, s in stats.columns]
-    info = {"run": run, "problem": problem, "features": features,
-            "model": model_name, "norm": norm, "tag": tag}
+    # one row per level: mean and SD across the left-out subjects
+    by_level = scores.drop(columns="subject").groupby("level")
+    mean, sd = by_level.mean().add_suffix("_mean"), by_level.std().add_suffix("_sd")
     summary = pd.DataFrame([
-        {**info, "level": level, "chance": 1 / y.nunique(),
-         "n_permutations": None, "p_value": None, **stats.loc[level]}  # filled by E6
-        for level in stats.index
+        {"run": run, "problem": problem, "features": features, "model": model_name,
+         "norm": norm, "tag": tag, "level": level, "chance": 1 / y.nunique(),
+         "n_permutations": None, "p_value": None,  # filled by E6
+         **mean.loc[level], **sd.loc[level]}
+        for level in mean.index
     ])
 
     results = Path(config["paths"]["results"])

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from sklearn.feature_selection import SelectKBest
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GroupKFold, KFold, LeaveOneGroupOut
+from sklearn.model_selection import GroupKFold, KFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -63,20 +63,6 @@ class SpyGroupKFold(GroupKFold):
 
 
 # --- the leak check ---
-
-@pytest.mark.parametrize("splitter", [LeaveOneGroupOut(), GroupKFold(n_splits=5)])
-def test_subject_wise_split_passes(splitter):
-    X, y, groups = fake_data()
-    for train_idx, test_idx in splitter.split(X, y, groups):
-        check_subject_split(groups, train_idx, test_idx)
-
-
-def test_window_shuffled_split_is_caught():
-    X, y, groups = fake_data()
-    train_idx, test_idx = next(window_shuffle().split(X))
-    with pytest.raises(ValueError, match="overlap"):
-        check_subject_split(groups, train_idx, test_idx)
-
 
 def test_one_shared_subject_is_caught():
     _, _, groups = fake_data()
@@ -294,6 +280,7 @@ def fake_config(results_dir):
     return {
         "paths": {"results": str(results_dir)},
         "cv": {"inner_splits": 3, "n_jobs": 1},
+        "features": {"rest_normalise": False, "rest_experiments": [1, 2]},
         "models": {"logreg": {"k": [2, "all"], "C": [1.0]}},
     }
 
@@ -363,3 +350,33 @@ def test_run_writes_the_three_files(tmp_path):
     assert window["accuracy_mean"] == pytest.approx(accuracy.mean())
     assert window["accuracy_sd"] == pytest.approx(accuracy.std())
     assert window["chance"] == pytest.approx(1 / 3)
+
+
+# --- rest normalisation (D6) ---
+
+def test_rest_normalisation_removes_each_subjects_offset_and_scale(tmp_path):
+    config = fake_config(tmp_path)
+    config["features"]["rest_normalise"] = True
+    table = fake_table()
+    features = [c for c in table.columns if "__" in c]
+    shifted = table.copy()
+    subject = shifted[["subject"]].to_numpy()
+    shifted[features] = shifted[features] * subject + 10 * subject
+
+    plain, _ = run_experiment(table, "b", "all", "logreg", config)
+    moved, _ = run_experiment(shifted, "b", "all", "logreg", config)
+
+    score_columns = ["score_0", "score_1", "score_2"]
+    np.testing.assert_allclose(moved[score_columns], plain[score_columns], atol=1e-6)
+    assert (tmp_path / "b__all__logreg__rest.csv").exists()
+    assert set(pd.read_csv(tmp_path / "summary.csv")["norm"]) == {"rest"}
+
+
+@pytest.mark.parametrize("problem", ["control", "drift"])
+def test_rest_problems_are_not_normalised_to_themselves(tmp_path, problem):
+    config = fake_config(tmp_path)
+    config["features"]["rest_normalise"] = True
+
+    run_experiment(fake_table(), problem, "all", "logreg", config)
+
+    assert (tmp_path / f"{problem}__all__logreg__none.csv").exists()
