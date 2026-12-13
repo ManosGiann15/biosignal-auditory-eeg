@@ -400,7 +400,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: F2 · Waiting on you: F7 · Milestone: full pipeline</sub>
 
-- [ ] **F4 · Hjorth parameters and statistical moments** (2 h)
+- [x] **F4 · Hjorth parameters and statistical moments** (2 h)
 
   Describe the shape of the signal over time, without looking at frequencies.
 
