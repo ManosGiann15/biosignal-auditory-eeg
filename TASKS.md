@@ -423,7 +423,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: F2 · Waiting on you: F6 · Milestone: full pipeline</sub>
 
-- [ ] **F6 · wPLI** (3 h)
+- [x] **F6 · wPLI** (3 h)
 
   A stricter connectivity measure that ignores instant (zero-lag) similarity, which is often caused by the shared reference and not by the brain.
 
