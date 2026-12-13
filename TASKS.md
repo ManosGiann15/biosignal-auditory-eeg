@@ -434,7 +434,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: F5 · Waiting on you: F7 · Milestone: full pipeline</sub>
 
-- [ ] **F7 · Full feature table on real data** (2 h) ⛔
+- [x] **F7 · Full feature table on real data** (2 h) ⛔
 
   Compute all features for all real recordings and make sure the table is sound. Everyone's results depend on it.
 
