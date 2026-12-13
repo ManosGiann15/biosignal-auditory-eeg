@@ -250,6 +250,25 @@ def extract_f3_features(signal, fs=SAMPLING_FREQUENCY):
     return features
 
 
+def ratio_entropy_row(window, fs):
+    """Table columns of one window with shape (4, n_samples)."""
+
+    row = {}
+
+    for channel, channel_signal in zip(CHANNELS, window):
+
+        features = extract_f3_features(channel_signal, fs)
+
+        for ratio_name in RATIO_DEFINITIONS:
+            row[f"ratio__{channel}__{ratio_name}"] = (
+                features[f"ratio__{ratio_name}"]
+            )
+
+        row[f"entropy__{channel}__spectral"] = features["entropy"]
+
+    return row
+
+
 # ==================================================
 # 7. Build feature table
 # ==================================================
@@ -281,18 +300,7 @@ def build_feature_table(recordings, config=None):
 
     # Same D3 + D4 windows as F2
     for row, window, fs in iterate_windows(recordings, config):
-
-        for channel, channel_signal in zip(CHANNELS, window):
-
-            channel_features = extract_f3_features(channel_signal, fs)
-
-            for ratio_name in RATIO_DEFINITIONS:
-                row[f"ratio__{channel}__{ratio_name}"] = (
-                    channel_features[f"ratio__{ratio_name}"]
-                )
-
-            row[f"entropy__{channel}"] = channel_features["entropy"]
-
+        row.update(ratio_entropy_row(window, fs))
         rows.append(row)
 
     feature_columns = [
@@ -300,7 +308,7 @@ def build_feature_table(recordings, config=None):
         for channel in CHANNELS
         for ratio in RATIO_DEFINITIONS
     ] + [
-        f"entropy__{channel}"
+        f"entropy__{channel}__spectral"
         for channel in CHANNELS
     ]
 

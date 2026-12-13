@@ -1,4 +1,4 @@
-﻿"""F4: Hjorth parameters and statistical moments."""
+"""F4: Hjorth parameters and statistical moments."""
 
 import numpy as np
 import pandas as pd
@@ -27,6 +27,17 @@ FEATURE_NAMES = (
     "skewness",
     "kurtosis",
 )
+
+
+# Column names of the table: family__channel__detail (INTERFACES B3)
+COLUMN_PARTS = {
+    "hjorth_activity": ("hjorth", "activity"),
+    "hjorth_mobility": ("hjorth", "mobility"),
+    "hjorth_complexity": ("hjorth", "complexity"),
+    "std": ("stats", "std"),
+    "skewness": ("stats", "skew"),
+    "kurtosis": ("stats", "kurtosis"),
+}
 
 
 def extract_hjorth_features(signal):
@@ -113,6 +124,22 @@ def extract_hjorth_features(signal):
     return features
 
 
+def hjorth_row(window):
+    """Table columns of one window with shape (4, n_samples)."""
+
+    row = {}
+
+    for channel, channel_signal in zip(CHANNELS, window):
+
+        features = extract_hjorth_features(channel_signal)
+
+        for feature_name, value in features.items():
+            family, detail = COLUMN_PARTS[feature_name]
+            row[f"{family}__{channel}__{detail}"] = value
+
+    return row
+
+
 # ==================================================
 # 2. Build feature table
 # ==================================================
@@ -144,19 +171,12 @@ def build_feature_table(recordings, config=None):
 
     # Same D3 + D4 windows as F2 and F3
     for row, window, _ in iterate_windows(recordings, config):
-
-        for channel, channel_signal in zip(CHANNELS, window):
-
-            channel_features = extract_hjorth_features(channel_signal)
-
-            for feature_name, value in channel_features.items():
-                row[f"{feature_name}__{channel}"] = value
-
+        row.update(hjorth_row(window))
         rows.append(row)
 
     feature_columns = [
-        f"{feature}__{channel}"
-        for feature in FEATURE_NAMES
+        f"{family}__{channel}__{detail}"
+        for family, detail in (COLUMN_PARTS[name] for name in FEATURE_NAMES)
         for channel in CHANNELS
     ]
 

@@ -145,6 +145,22 @@ def extract_bandpower_features(signal, fs=SAMPLING_FREQUENCY):
     return features
 
 
+def bandpower_row(window, fs):
+    """Table columns of one window with shape (4, n_samples)."""
+
+    row = {}
+
+    for channel, channel_signal in zip(CHANNELS, window):
+
+        features = extract_bandpower_features(channel_signal, fs)
+
+        for feature_name, value in features.items():
+            family, band = feature_name.split("__")
+            row[f"{family}__{channel}__{band}"] = value
+
+    return row
+
+
 # ==================================================
 # 4. Build feature table
 # ==================================================
@@ -158,15 +174,7 @@ def build_feature_table(recordings, config=None):
     rows = []
 
     for row, window, fs in iterate_windows(recordings, config):
-
-        for channel, channel_signal in zip(CHANNELS, window):
-
-            channel_features = extract_bandpower_features(channel_signal, fs)
-
-            for feature_name, value in channel_features.items():
-                family, band = feature_name.split("__")
-                row[f"{family}__{channel}__{band}"] = value
-
+        row.update(bandpower_row(window, fs))
         rows.append(row)
 
     columns = METADATA_COLUMNS + [
