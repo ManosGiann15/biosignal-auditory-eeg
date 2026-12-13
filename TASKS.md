@@ -445,7 +445,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: D2, D3, D4, F3, F4, F6 · Waiting on you: D8, E5, E8, F8, F9, M5 · Milestone: full pipeline</sub>
 
-- [ ] **F8 · Physiological sanity check of real features** (3 h)
+- [x] **F8 · Physiological sanity check of real features** (3 h)
 
   Use your biomedical knowledge: do the numbers make physiological sense?
 
