@@ -1,7 +1,4 @@
-
 """F3: Band ratios and normalized spectral entropy."""
-
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -11,15 +8,15 @@ from scipy.signal import welch
 
 from src.features.spectral import (
     SAMPLING_FREQUENCY,
-    WINDOW_SIZE,
     CHANNELS,
     FREQUENCY_BANDS,
     METADATA_COLUMNS,
-    CONDITIONS,
-    STEP_SIZE,
+    PROJECT_ROOT,
+    load_config,
+    iterate_windows,
 )
 
-from src.data.loader import list_recordings, load_signal
+from src.data.loader import list_recordings
 
 
 # ==================================================
@@ -41,25 +38,22 @@ EPSILON = 1e-30
 # 2. Welch PSD
 # ==================================================
 
-def calculate_psd(signal):
+def calculate_psd(signal, fs=SAMPLING_FREQUENCY):
     """Calculate Welch power spectral density."""
 
     signal = np.asarray(signal, dtype=np.float64)
 
-    if signal.ndim != 1 or len(signal) != WINDOW_SIZE:
-        raise ValueError(
-            f"Expected a 1D signal with {WINDOW_SIZE} samples."
-        )
+    if signal.ndim != 1 or len(signal) < fs:
+        raise ValueError("Expected a 1D signal of at least 1 second.")
 
     if not np.all(np.isfinite(signal)):
         raise ValueError("Signal contains NaN or infinity.")
 
     frequencies, psd = welch(
         signal,
-        fs=SAMPLING_FREQUENCY,
+        fs=fs,
         window="hann",
-        nperseg=WINDOW_SIZE,
-        noverlap=WINDOW_SIZE // 2,
+        nperseg=len(signal),
         detrend="constant",
         scaling="density",
     )
@@ -225,10 +219,10 @@ def calculate_spectral_entropy(frequencies, psd):
 # 6. Extract F3 features
 # ==================================================
 
-def extract_f3_features(signal):
+def extract_f3_features(signal, fs=SAMPLING_FREQUENCY):
     """Extract three band ratios and spectral entropy."""
 
-    frequencies, psd = calculate_psd(signal)
+    frequencies, psd = calculate_psd(signal, fs)
 
     band_powers = calculate_band_powers(
         frequencies,
@@ -260,7 +254,7 @@ def extract_f3_features(signal):
 # 7. Build feature table
 # ==================================================
 
-def build_feature_table(recordings):
+def build_feature_table(recordings, config=None):
     """Create one F3 feature row per EEG window."""
 
     if not isinstance(recordings, pd.DataFrame):
@@ -280,74 +274,26 @@ def build_feature_table(recordings):
             f"Missing recording columns: {sorted(missing_columns)}"
         )
 
+    if config is None:
+        config = load_config()
+
     rows = []
 
-    for _, recording in recordings.iterrows():
+    # Same D3 + D4 windows as F2
+    for row, window, fs in iterate_windows(recordings, config):
 
-        signal = load_signal(recording["path"])
+        for channel, channel_signal in zip(CHANNELS, window):
 
-        if (
-            signal.ndim != 2
-            or signal.shape[0] != len(CHANNELS)
-        ):
-            raise ValueError(
-                f"Expected {len(CHANNELS)} EEG channels."
-            )
+            channel_features = extract_f3_features(channel_signal, fs)
 
-        experiment = int(recording["experiment"])
-
-        if experiment not in CONDITIONS:
-            raise ValueError(
-                f"Unknown experiment: {experiment}"
-            )
-
-        condition = CONDITIONS[experiment]
-
-        window_number = 0
-
-        for start in range(
-            0,
-            signal.shape[1] - WINDOW_SIZE + 1,
-            STEP_SIZE,
-        ):
-
-            end = start + WINDOW_SIZE
-
-            row = {
-                "subject": recording["subject"],
-                "experiment": experiment,
-                "condition": condition,
-                "session": recording["session"],
-                "window": window_number,
-            }
-
-            for channel_index, channel in enumerate(CHANNELS):
-
-                channel_signal = signal[
-                    channel_index, start:end
-                ]
-
-                channel_features = extract_f3_features(
-                    channel_signal
+            for ratio_name in RATIO_DEFINITIONS:
+                row[f"ratio__{channel}__{ratio_name}"] = (
+                    channel_features[f"ratio__{ratio_name}"]
                 )
 
-                for ratio_name in RATIO_DEFINITIONS:
+            row[f"entropy__{channel}"] = channel_features["entropy"]
 
-                    column_name = (
-                        f"ratio__{channel}__{ratio_name}"
-                    )
-
-                    row[column_name] = channel_features[
-                        f"ratio__{ratio_name}"
-                    ]
-
-                row[f"entropy__{channel}"] = (
-                    channel_features["entropy"]
-                )
-
-            rows.append(row)
-
-            window_number += 1
+        rows.append(row)
 
     feature_columns = [
         f"ratio__{channel}__{ratio}"
@@ -370,10 +316,8 @@ def build_feature_table(recordings):
 
 def main():
 
-    project_root = Path(__file__).resolve().parents[2]
-
     raw_directory = (
-        project_root
+        PROJECT_ROOT
         / "data"
         / "raw"
         / "auditory-eeg-1.0.0"
@@ -387,7 +331,7 @@ def main():
 
     features = build_feature_table(recordings)
 
-    output_directory = project_root / "results"
+    output_directory = PROJECT_ROOT / "results"
     output_directory.mkdir(parents=True, exist_ok=True)
 
     output_path = output_directory / "features_f3.parquet"

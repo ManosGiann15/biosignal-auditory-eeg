@@ -1,25 +1,24 @@
-
 """F2: Welch PSD, absolute and relative band power, feature table."""
 
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 from scipy.integrate import trapezoid
 from scipy.signal import welch
 
 from src.data.loader import list_recordings, load_signal
+from src.preprocess.pipeline import preprocess            # D3
+from src.preprocess.windowing import window_recording    # D4
 
 
 # ==================================================
 # 1. Configuration
 # ==================================================
 
+# Sampling frequency of the raw recordings
 SAMPLING_FREQUENCY = 200
-WINDOW_SECONDS = 4
-
-WINDOW_SIZE = SAMPLING_FREQUENCY * WINDOW_SECONDS
-STEP_SIZE = WINDOW_SIZE // 2
 
 CHANNELS = ("T7", "F8", "Cz", "P4")
 
@@ -50,30 +49,72 @@ METADATA_COLUMNS = [
     "window",
 ]
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+CONFIG_PATH = PROJECT_ROOT / "configs" / "default.yaml"
+
+
+def load_config(path=CONFIG_PATH):
+    """Load the project configuration."""
+
+    with open(path, encoding="utf-8") as file:
+        return yaml.safe_load(file)
+
 
 # ==================================================
-# 2. Welch PSD and band power
+# 2. Preprocessing (D3) and windowing (D4)
 # ==================================================
 
-def extract_bandpower_features(signal):
+def iterate_windows(recordings, config):
+    """Yield (metadata, window, fs) for every window of every recording."""
+
+    for _, recording in recordings.iterrows():
+
+        experiment = int(recording["experiment"])
+
+        if experiment not in CONDITIONS:
+            raise ValueError(f"Unknown experiment: {experiment}")
+
+        signal = load_signal(recording["path"])
+
+        # D3: clean the whole recording
+        cleaned, fs = preprocess(signal, SAMPLING_FREQUENCY, config)
+
+        # D4: apply the duration cap and cut into windows
+        windows = window_recording(cleaned, fs, config)
+
+        for window_number, window in enumerate(windows):
+
+            metadata = {
+                "subject": recording["subject"],
+                "experiment": experiment,
+                "condition": CONDITIONS[experiment],
+                "session": recording["session"],
+                "window": window_number,
+            }
+
+            yield metadata, window, fs
+
+
+# ==================================================
+# 3. Welch PSD and band power
+# ==================================================
+
+def extract_bandpower_features(signal, fs=SAMPLING_FREQUENCY):
     """Calculate absolute and relative power for five EEG bands."""
 
     signal = np.asarray(signal, dtype=np.float64)
 
-    if signal.ndim != 1 or len(signal) != WINDOW_SIZE:
-        raise ValueError(
-            f"Expected a 1D signal with {WINDOW_SIZE} samples."
-        )
+    if signal.ndim != 1 or len(signal) < fs:
+        raise ValueError("Expected a 1D signal of at least 1 second.")
 
     if not np.all(np.isfinite(signal)):
         raise ValueError("Signal contains NaN or infinity.")
 
     frequencies, psd = welch(
         signal,
-        fs=SAMPLING_FREQUENCY,
+        fs=fs,
         window="hann",
-        nperseg=WINDOW_SIZE,
-        noverlap=WINDOW_SIZE // 2,
+        nperseg=len(signal),
         detrend="constant",
         scaling="density",
     )
@@ -85,11 +126,7 @@ def extract_bandpower_features(signal):
         band_frequencies = np.concatenate(
             ([low], frequencies[interior], [high])
         )
-        band_psd = np.interp(
-            band_frequencies,
-            frequencies,
-            psd,
-        )
+        band_psd = np.interp(band_frequencies, frequencies, psd)
 
         return float(trapezoid(band_psd, band_frequencies))
 
@@ -97,86 +134,40 @@ def extract_bandpower_features(signal):
 
     features = {}
 
-    bands = list(FREQUENCY_BANDS.items())
-
-    for index, (band, (low, high)) in enumerate(bands):
+    for band, (low, high) in FREQUENCY_BANDS.items():
         power = integrate_band(low, high)
 
-        features[f"abspower__{band}"] = np.log10(
-            max(power, 1e-30)
+        features[f"abspower__{band}"] = np.log10(max(power, 1e-30))
+        features[f"relpower__{band}"] = (
+            power / total_power if total_power > 0 else 0.0
         )
-
-        relative_power = (
-            power / total_power
-            if total_power > 0
-            else 0.0
-        )
-
-        features[f"relpower__{band}"] = relative_power
 
     return features
 
 
 # ==================================================
-# 3. Build feature table
+# 4. Build feature table
 # ==================================================
 
-def build_feature_table(recordings):
+def build_feature_table(recordings, config=None):
     """Create one feature row per EEG window."""
+
+    if config is None:
+        config = load_config()
 
     rows = []
 
-    for _, recording in recordings.iterrows():
+    for row, window, fs in iterate_windows(recordings, config):
 
-        signal = load_signal(recording["path"])
+        for channel, channel_signal in zip(CHANNELS, window):
 
-        experiment = int(recording["experiment"])
+            channel_features = extract_bandpower_features(channel_signal, fs)
 
-        if experiment not in CONDITIONS:
-            raise ValueError(
-                f"Unknown experiment: {experiment}"
-            )
+            for feature_name, value in channel_features.items():
+                family, band = feature_name.split("__")
+                row[f"{family}__{channel}__{band}"] = value
 
-        condition = CONDITIONS[experiment]
-
-        window_number = 0
-
-        for start in range(
-            0,
-            signal.shape[1] - WINDOW_SIZE + 1,
-            STEP_SIZE,
-        ):
-
-            end = start + WINDOW_SIZE
-
-            row = {
-                "subject": recording["subject"],
-                "experiment": experiment,
-                "condition": condition,
-                "session": recording["session"],
-                "window": window_number,
-            }
-
-            for channel_index, channel in enumerate(CHANNELS):
-
-                channel_signal = signal[
-                    channel_index, start:end
-                ]
-
-                channel_features = extract_bandpower_features(
-                    channel_signal
-                )
-
-                for feature_name, value in channel_features.items():
-
-                    family, band = feature_name.split("__")
-
-                    row[
-                        f"{family}__{channel}__{band}"
-                    ] = value
-
-            rows.append(row)
-            window_number += 1
+        rows.append(row)
 
     columns = METADATA_COLUMNS + [
         f"{family}__{channel}__{band}"
@@ -189,15 +180,13 @@ def build_feature_table(recordings):
 
 
 # ==================================================
-# 4. Main execution
+# 5. Main execution
 # ==================================================
 
 def main():
 
-    project_root = Path(__file__).resolve().parents[2]
-
     raw_directory = (
-        project_root
+        PROJECT_ROOT
         / "data"
         / "raw"
         / "auditory-eeg-1.0.0"
@@ -211,7 +200,7 @@ def main():
 
     features = build_feature_table(recordings)
 
-    output_directory = project_root / "results"
+    output_directory = PROJECT_ROOT / "results"
     output_directory.mkdir(parents=True, exist_ok=True)
 
     output_path = output_directory / "features_f2.parquet"
@@ -240,12 +229,7 @@ def main():
         if column.startswith("relpower__")
     ]
 
-    print(
-        features[relative_columns]
-        .head(5)
-        .round(4)
-        .to_string(index=False)
-    )
+    print(features[relative_columns].head(5).round(4).to_string(index=False))
 
 
 if __name__ == "__main__":
