@@ -1,8 +1,13 @@
-"""Subject-wise nested cross-validation (task E1)."""
+"""Subject-wise nested cross-validation (task E1) and permutation test (task E6)."""
 
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed
 from sklearn.model_selection import GridSearchCV, GroupKFold, LeaveOneGroupOut
+
+from src.evaluate.metrics import per_subject_metrics
+
+RECORDING = ["subject", "experiment", "session"]  # together they name one recording
 
 
 def check_subject_split(groups, train_idx, test_idx):
@@ -47,3 +52,54 @@ def run_nested_cv(X, y, groups, pipeline, param_grid, config, outer=None, inner=
         folds.append(fold)
 
     return pd.concat(folds).sort_index()
+
+
+def shuffle_labels(y, recordings, rng):
+    """Shuffle the labels of whole recordings within each subject.
+
+    `recordings` has one row per window, in the order of `y`, with the RECORDING columns.
+    All windows of a recording get the same new label, and each subject keeps the same
+    set of labels. Returns a new array; `y` is not changed.
+    """
+    windows = recordings[RECORDING].assign(y=np.asarray(y))
+    per_recording = windows.drop_duplicates(RECORDING).copy()
+    per_recording["y"] = per_recording.groupby("subject")["y"].transform(rng.permutation)
+    # a left merge keeps the window order
+    return windows[RECORDING].merge(per_recording, on=RECORDING, how="left")["y"].to_numpy()
+
+
+def _mean_accuracy(X, y, ids, pipeline, param_grid, config):
+    """One full nested CV; accuracy averaged over the left-out subjects, per level."""
+    out = run_nested_cv(X, y, ids["subject"], pipeline, param_grid, config)
+    scores = per_subject_metrics(ids.join(out.drop(columns="subject")))
+    return scores.groupby("level")["accuracy"].mean()
+
+
+def permutation_test(X, y, recordings, pipeline, param_grid, config,
+                     n_permutations, seed=42, n_jobs=1):
+    """Could this accuracy be luck? Rerun the whole nested CV on shuffled labels.
+
+    p = (1 + shuffles scoring at least as high as the real labels) / (1 + n_permutations)
+
+    `config` is the `cv` part of the settings. `n_jobs` runs shuffles in parallel; set
+    config["n_jobs"] to 1 when you use it.
+    Returns (result, null): `result` has one row per level (window, recording) with
+    accuracy, p_value and n_permutations; `null` has the accuracy of every shuffle.
+    """
+    ids = recordings[RECORDING].reset_index(drop=True)
+    real = _mean_accuracy(X, y, ids, pipeline, param_grid, config)
+
+    # all shuffles are drawn here, so the result does not depend on n_jobs
+    rng = np.random.default_rng(seed)
+    shuffles = [shuffle_labels(y, ids, rng) for _ in range(n_permutations)]
+    null = pd.DataFrame(Parallel(n_jobs=n_jobs)(
+        delayed(_mean_accuracy)(X, fake, ids, pipeline, param_grid, config)
+        for fake in shuffles
+    )).reset_index(drop=True)
+
+    # the small margin makes a tie count even if rounding differs in the last digit
+    at_least_as_high = (null >= real - 1e-12).sum()
+    result = pd.DataFrame({"accuracy": real,
+                           "p_value": (1 + at_least_as_high) / (1 + n_permutations),
+                           "n_permutations": n_permutations})
+    return result, null
