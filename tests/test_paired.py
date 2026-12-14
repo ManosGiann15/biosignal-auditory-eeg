@@ -49,3 +49,9 @@ def test_holm():
     assert holm([0.01, 0.04, 0.03, 0.20]) == pytest.approx([0.04, 0.09, 0.09, 0.20])
 
     
+
+def test_no_change_gives_p_one():
+    result = paired_test([0.5, 0.6, 0.7], [0.5, 0.6, 0.7])
+    assert result["p_value"] == 1.0
+    assert result["rank_biserial"] == 0.0
+    assert result["mean_diff"] == 0.0

@@ -48,7 +48,12 @@ def paired_test(acc_b, acc_c, n_boot=10_000, seed=42):
     acc_b = np.asarray(acc_b, dtype=float)
     acc_c = np.asarray(acc_c, dtype=float)
     diff = acc_c - acc_b
-    result = wilcoxon(diff)
+    if np.all(diff == 0):
+        # No subject changed, so there is nothing to test (scipy returns nan here).
+        statistic, p_value, effect = 0.0, 1.0, 0.0
+    else:
+        result = wilcoxon(diff)
+        statistic, p_value, effect = result.statistic, result.pvalue, rank_biserial(diff)
     ci_low, ci_high = bootstrap_ci(diff, n_boot, seed)
     return {
         "n_subjects": len(diff),
@@ -57,9 +62,9 @@ def paired_test(acc_b, acc_c, n_boot=10_000, seed=42):
         "mean_diff": diff.mean(),
         "ci_low": ci_low,
         "ci_high": ci_high,
-        "statistic": result.statistic,
-        "p_value": result.pvalue,
-        "rank_biserial": rank_biserial(diff),
+        "statistic": statistic,
+        "p_value": p_value,
+        "rank_biserial": effect,
     }
 
     
