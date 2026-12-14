@@ -1,9 +1,9 @@
 # Ablation plan (tasks M4, M5, M6; docs/analysis_plan.md, Section 5).
 # Each ablation changes some settings of configs/default.yaml; everything else stays at the default.
-# Run: py -m src.ablation <feature table> --results <output folder>
+# Run: py -m src.ablation   (builds or loads the feature table of every ablation)
 
 problems: [a, b, c]
-models: [logreg, lda, svm, rf, knn]      # add lda, svm, rf when E5 adds them
+models: [logreg, lda, svm, rf, knn]      
 features: all
 
 ablations:

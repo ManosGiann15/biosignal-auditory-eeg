@@ -8,6 +8,8 @@ import matplotlib.colors as mcolors
 import matplotlib.image as mpimg
 import matplotlib.pyplot as plt
 import pytest
+import yaml 
+
 
 from src import figure_style as fs
 
@@ -53,3 +55,16 @@ def test_save_figure_writes_300_dpi(tmp_path):
     height, width = mpimg.imread(paths[0]).shape[:2]
     # 2 x 1 inch at 300 dpi; bbox "tight" trims a little, so allow some slack.
     assert width > 450 and height > 200
+
+
+
+def test_every_model_has_its_own_marker_and_a_label():
+    """Every classifier in configs/default.yaml can be drawn and told apart."""
+    config = yaml.safe_load((fs.ROOT / "configs" / "default.yaml").read_text(encoding="utf-8"))
+    for model in config["models"]:
+        assert model in fs.MODEL_MARKERS
+        assert model in fs.MODEL_LABELS
+    markers = list(fs.MODEL_MARKERS.values())
+    assert len(markers) == len(set(markers))
+
+    
