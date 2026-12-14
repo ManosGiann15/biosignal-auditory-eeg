@@ -11,20 +11,11 @@ __pycache__/
 # Original, converted and synthetic datasets
 /data/
 
-# Generated preprocessing diagnostics and figures
-/results/diagnostics/
-/results/figures/preprocessing/
-/results/figures/windowing/
+# Generated results (tables, predictions, figures): rebuilt by running the code
+/results/*
+!/results/.gitkeep
 
 # Course material: do not publish
 docs/*.pdf
 docs/slides/
 prompts/
-
-/results/figures/quality/
-
-# D6 generated normalisation figures
-/results/figures/normalization/
-
-# D7 generated EMD scientific figures
-/results/figures/emd/

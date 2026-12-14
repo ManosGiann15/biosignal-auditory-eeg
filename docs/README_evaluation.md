@@ -46,7 +46,7 @@ The settings each model tries are in `configs/default.yaml`. They were written b
 
 `--problem` is `a`, `b`, `c`, `control` or `drift`. `--model` is `logreg`, `lda`, `svm`, `rf` or `knn`. Results go to `results/`.
 
-The permutation test is `permutation_test` in `src/evaluate/cv.py`. `notebooks/walkthrough.ipynb` shows it on fake data.
+The permutation test is `permutation_test` in `src/evaluate/cv.py`.
 
 ## Where the code is
 
