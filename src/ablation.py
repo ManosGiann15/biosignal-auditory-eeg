@@ -3,11 +3,11 @@
 An ablation changes one setting at a time and compares the scores with the default.
 The list of ablations is in configs/ablations.yaml (docs/analysis_plan.md, Section 5).
 
-    py -m src.ablation <feature table> --results <output folder>
+    py -m src.ablation
 
-Note: until the run script (D8) builds the feature table from the config, every ablation
-uses the same feature table. Settings that change the features (window, EMD, rest
-normalisation) only take effect once D8 exists; M5 and M6 run after it.
+Window and EMD ablations change the features themselves, so every ablation gets the
+feature table built with its own settings (F7, src/features/build.py). A table that was
+built before is loaded from data/processed/ instead of being built again.
 """
 
 import argparse
@@ -18,6 +18,7 @@ import pandas as pd
 import yaml
 
 from src.evaluate.experiment import run_experiment
+from src.features.build import build_features, table_path
 
 METRICS = ["accuracy", "sensitivity", "specificity", "f1"]
 
@@ -38,7 +39,6 @@ def apply_changes(config, changes):
             new[key] = value
     return new
 
-    
 
 def summarise(scores, ablation, problem, model):
     """One row per level (window, recording): mean and SD across subjects."""
@@ -53,11 +53,26 @@ def summarise(scores, ablation, problem, model):
     return rows
 
 
-def run_ablations(table, config, plan):
-    """Run every ablation x problem x model and return one comparison table."""
+def load_or_build(settings):
+    """Feature table for these settings: load it if it exists, otherwise build it (F7)."""
+    path = table_path(settings)
+    if path.exists():
+        print(f"Loading {path.name}")
+        return pd.read_parquet(path)
+    print(f"Building {path.name} (this takes several minutes)")
+    return build_features(settings)
+
+
+def run_ablations(config, plan, load_table=load_or_build):
+    """Run every ablation x problem x model and return one comparison table.
+
+    load_table(settings) returns the feature table for those settings, so that every
+    window and EMD ablation is run on its own features.
+    """
     rows = []
     for name, changes in plan["ablations"].items():
         settings = apply_changes(config, changes or {})
+        table = load_table(settings)
         for problem in plan["problems"]:
             for model in plan["models"]:
                 print(f"Running {name}, problem {problem}, {model}")
@@ -66,11 +81,10 @@ def run_ablations(table, config, plan):
                 rows += summarise(scores, name, problem, model)
     return pd.DataFrame(rows)
 
-    
 
 def main():
     parser = argparse.ArgumentParser(description="Run all ablations, collect one table.")
-    parser.add_argument("table", help="feature table (parquet)")
+    parser.add_argument("--table", help="TESTING ONLY: use this one feature table for every ablation")
     parser.add_argument("--plan", default="configs/ablations.yaml")
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--results", help="output folder, instead of the config one")
@@ -82,7 +96,17 @@ def main():
     out_dir = Path(args.results or config["paths"]["results"]) / "ablations"
     config["paths"]["results"] = str(out_dir)
 
-    comparison = run_ablations(pd.read_parquet(args.table), config, plan)
+    if args.table:
+        print("WARNING: one feature table for every ablation, so window and EMD "
+              "ablations are not real. Use this for testing only.")
+        fixed_table = pd.read_parquet(args.table)
+
+        def load_table(settings):
+            return fixed_table
+    else:
+        load_table = load_or_build
+
+    comparison = run_ablations(config, plan, load_table)
     comparison.to_csv(out_dir / "comparison.csv", index=False)
 
     print(comparison[["ablation", "problem", "model", "level", "accuracy_mean"]].round(3))
@@ -91,5 +115,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-    

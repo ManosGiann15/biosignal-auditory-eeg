@@ -1,8 +1,9 @@
 """Tests for the ablation runner (M4)."""
 
+import pandas as pd
 import pytest
 
-from src.ablation import apply_changes, run_ablations
+from src.ablation import apply_changes, load_or_build, run_ablations
 from tests.test_evaluate import fake_config, fake_table
 
 
@@ -29,7 +30,7 @@ def test_one_table_for_all_runs(tmp_path):
             "k2": {"models": {"logreg": {"k": [2]}}},
         },
     }
-    table = run_ablations(fake_table(), fake_config(tmp_path), plan)
+    table = run_ablations(fake_config(tmp_path), plan, load_table=lambda settings: fake_table())
 
     # 2 ablations x 2 problems x 1 model x 2 levels
     assert len(table) == 8
@@ -39,4 +40,43 @@ def test_one_table_for_all_runs(tmp_path):
     assert {"accuracy_mean", "accuracy_sd", "f1_mean", "f1_sd"} <= set(table.columns)
     # every run also wrote its own files, tagged with the ablation name
     assert (tmp_path / "a__all__logreg__none__k2.csv").exists()
-    
+
+
+def test_each_ablation_gets_its_own_feature_table(tmp_path):
+    seen = []
+
+    def load_table(settings):
+        seen.append(settings["window"]["length_s"])
+        return fake_table()
+
+    config = fake_config(tmp_path)
+    config["window"] = {"length_s": 4.0, "overlap": 0.5}
+    plan = {
+        "problems": ["a"],
+        "models": ["logreg"],
+        "features": "all",
+        "ablations": {
+            "default": {},
+            "w2_o0": {"window": {"length_s": 2.0, "overlap": 0.0}},
+        },
+    }
+    run_ablations(config, plan, load_table)
+
+    assert seen == [4.0, 2.0]  # the 2 s ablation asked for the 2 s table
+
+
+def test_existing_table_is_loaded_not_rebuilt(tmp_path, monkeypatch):
+    pytest.importorskip("pyarrow")
+    config = {
+        "paths": {"processed": str(tmp_path)},
+        "window": {"length_s": 2.0, "overlap": 0.0},
+        "preprocess": {"emd": {"enabled": False}},
+    }
+    table = fake_table()
+    table.to_parquet(tmp_path / "features_w2_o0_emdoff.parquet", index=False)
+
+    def must_not_build(settings):
+        raise AssertionError("the table exists, it should not be built again")
+
+    monkeypatch.setattr("src.ablation.build_features", must_not_build)
+    pd.testing.assert_frame_equal(load_or_build(config), table)
