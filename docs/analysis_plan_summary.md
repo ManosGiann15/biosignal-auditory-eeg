@@ -19,8 +19,8 @@ PhysioNet auditory EEG dataset: 20 subjects, 4 channels (T7, F8, Cz, P4), 200 Hz
 - Recordings capped at 120 s; 4 s windows with 50% overlap.
 - Per-subject normalisation to the subject's own resting EEG (uses no class labels).
 - All 170 features (spectral, statistical, Hjorth, connectivity); EMD off.
-- Four classifiers, all reported: logistic regression, LDA, SVM-RBF, random forest.
-- Random seed 42; α = 0.05, two-sided tests.
+- Five classifiers, all reported: logistic regression, LDA, SVM-RBF, random forest, KNN.
+- Random seed 42; α = 0.05; two-sided tests, except the one-sided permutation test against chance.
 
 ## Evaluation
 - **Leave-one-subject-out** cross-validation (20 folds): the test subject is never seen during training.
@@ -33,11 +33,11 @@ PhysioNet auditory EEG dataset: 20 subjects, 4 channels (T7, F8, Cz, P4), 200 Hz
 
 | # | Question | Test | Correction | Effect size |
 |---|---|---|---|---|
-| 1 | Is each classifier better than chance? | Permutation test: 500 shuffles of whole-recording labels within subject | Holm, 12 results (4 classifiers × 3 problems) | — |
-| 2 | Does conduction change music-type discriminability? ((b) vs (c)) | Wilcoxon signed-rank on per-subject window-level accuracy (20 pairs), per classifier | Holm, 4 classifiers | Rank-biserial correlation; mean difference with 95% bootstrap CI |
+| 1 | Is each classifier better than chance? | Permutation test: 500 shuffles of whole-recording labels within subject | Holm, 15 results (5 classifiers × 3 problems) | — |
+| 2 | Does conduction change music-type discriminability? ((b) vs (c)) | Wilcoxon signed-rank on per-subject window-level accuracy (20 pairs), per classifier | Holm, 5 classifiers | Rank-biserial correlation; mean difference with 95% bootstrap CI |
 | 3a | Which features differ between in-ear and bone? | Wilcoxon signed-rank on per-subject means | Benjamini–Hochberg FDR, 170 features | Rank-biserial correlation |
 | 3b | Which features differ between music types, (b) and (c)? | Friedman test; pairwise Wilcoxon for significant features | FDR across features; Holm within feature | Kendall's W; rank-biserial correlation |
-| 4 | Is time alone detectable? (drift) | Permutation test, same pipeline | Holm, 4 classifiers | — |
+| 4 | Is time alone detectable? (drift) | Permutation test, same pipeline | Holm, 5 classifiers | — |
 
 **Interpretation rules**
 - If (b) and (c) are both at chance, analysis 2 is reported as uninformative.

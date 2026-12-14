@@ -271,15 +271,15 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-2 · Wait for: E3, D2, D3, D4, F2 · Waiting on you: E5 · Milestone: baseline</sub>
 
-- [ ] **E5 · LDA, SVM-RBF, random forest on (a), (b), (c)** (3 h) ⛔
+- [ ] **E5 · LDA, SVM-RBF, random forest, KNN on (a), (b), (c)** (3 h) ⛔
 
   Compare several classifiers on all three problems, as the assignment asks.
 
-  1. Add LDA, SVM with RBF kernel and random forest, each with a small set of settings to tune.
+  1. Add LDA, SVM with RBF kernel, random forest and KNN, each with a small set of settings to tune.
   2. Run every model on (a), (b) and (c), with and without rest normalisation.
   3. Report all of them, not only the best one.
 
-  ✅ **Done when:** Results for 3 problems x 4 models, both levels, with and without rest normalisation.
+  ✅ **Done when:** Results for 3 problems x 5 models, both levels, with and without rest normalisation.
 
   <sub>Owner: CS-2 · Wait for: E4, F7, D6, M2 · Waiting on you: E7, E9, M5, M6, M7, M8, M9 · Milestone: full pipeline</sub>
 
@@ -302,7 +302,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
   1. Time one shuffle first. A rough guide is 10 core-hours for 500 shuffles of one logistic-regression result with all features.
   2. Run on several cores or overnight, and save the shuffled scores.
 
-  ✅ **Done when:** All 16 main-settings results (four classifiers, (a), (b), (c) and drift) have a p-value; number of permutations and runtime recorded. Budget cores: this is the slowest step.
+  ✅ **Done when:** All 20 main-settings results (five classifiers, (a), (b), (c) and drift) have a p-value; number of permutations and runtime recorded. Budget cores: this is the slowest step.
 
   <sub>Owner: CS-2 · Wait for: E5, E6 · Waiting on you: D11, E11, N9 · Milestone: results</sub>
 

@@ -7,7 +7,8 @@ judged. It is written before any real classification result is seen,
 so that no test, setting or classifier is chosen after looking at the
 scores.
 
-Status: draft. Owner: MAT. Approved by the team on: ____
+Status: approved by Manos (CS-2) on 2026-12-14, all sections.
+Owner: MAT. Approved by the team on: ____
 
 ### Default settings
 
@@ -20,14 +21,15 @@ All main results use the following settings, taken from
 - Rest normalisation: on.
 - EMD: off.
 - Feature set: `all` (170 features).
-- Classifiers: logistic regression, LDA, SVM-RBF, random forest.
+- Classifiers: logistic regression, LDA, SVM-RBF, random forest, KNN.
 - Outer cross-validation: leave one subject out (20 folds).
 - Random seed: 42.
 
 ### Significance conventions
 
 - Significance level: α = 0.05.
-- All tests are two-sided.
+- All tests are two-sided, except the permutation test against chance
+  (Section 3), which is one-sided: only scoring above chance counts.
 - Every p-value is reported together with an effect size.
 - Corrected p-values (or q-values) are reported next to the uncorrected ones.
 
@@ -67,7 +69,7 @@ Wilcoxon signed-rank test on the paired differences
 
 **Correction**
 
-Holm correction across the four classifiers.
+Holm correction across the five classifiers.
 
 **Effect size**
 
@@ -87,7 +89,7 @@ cannot tell much, whatever its p-value, and this is stated.
   (see Section 6).
 - With 20 subjects, only large differences can be detected.
 
-**Number of tests:** 4 (one per classifier).
+**Number of tests:** 5 (one per classifier).
 
 ---
 
@@ -115,8 +117,8 @@ level is also reported.
 
 **Correction**
 
-- Holm correction across the 12 main results
-  (4 classifiers × problems (a), (b), (c)).
+- Holm correction across the 15 main results
+  (5 classifiers × problems (a), (b), (c)).
 - The `control` problem is not corrected: it only checks that the code
   works.
 - The `drift` problem is corrected separately (Section 6).
@@ -130,12 +132,12 @@ corrected p-value.
 **Caveats**
 
 - With 500 permutations the smallest possible p is 1/501 ≈ 0.002.
-  This is below the strictest Holm threshold for 12 tests
-  (0.05 / 12 ≈ 0.004), so a significant result is possible.
+  This is below the strictest Holm threshold for 15 tests
+  (0.05 / 15 ≈ 0.0033), so a significant result is possible.
 - Fewer permutations would make significance impossible after
   correction.
 
-**Number of tests:** 12 main + 4 `drift`.
+**Number of tests:** 15 main + 5 `drift`.
 
 ---
 
@@ -210,7 +212,7 @@ Benjamini–Hochberg FDR across all features, separately for (b) and
 
 Ablations change one setting at a time. All other settings stay at the
 defaults of Section 1. They are run on all three problems with all
-four classifiers.
+five classifiers.
 
 ### 5.1 Window length and overlap (M5)
 
@@ -254,8 +256,8 @@ the EEG?
 **Procedure**
 
 Classify rest session 1 vs rest session 3 (`drift` problem) with the
-same pipeline, the four classifiers and the permutation test of
-Section 3. Holm correction across the four classifiers.
+same pipeline, the five classifiers and the permutation test of
+Section 3. Holm correction across the five classifiers.
 
 **Interpretation**
 
@@ -264,7 +266,7 @@ Section 3. Holm correction across the four classifiers.
 - At chance: this does not rule out the confound. It only shows that
   this check did not detect it.
 
-**Number of tests:** 4.
+**Number of tests:** 5.
 
 ---
 
@@ -272,12 +274,12 @@ Section 3. Holm correction across the four classifiers.
 
 | Analysis | Test | Correction | Effect size | Tests |
 |---|---|---|---|---:|
-| (b) vs (c) | Wilcoxon signed-rank | Holm, 4 classifiers | rank-biserial, bootstrap CI | 4 |
-| Above chance | Permutation (500) | Holm, 12 results | — | 12 |
+| (b) vs (c) | Wilcoxon signed-rank | Holm, 5 classifiers | rank-biserial, bootstrap CI | 5 |
+| Above chance | Permutation (500), one-sided | Holm, 15 results | — | 15 |
 | Feature differences (a) | Wilcoxon signed-rank | FDR | rank-biserial | 170 |
 | Feature differences (b), (c) | Friedman + pairwise Wilcoxon | FDR, Holm within feature | Kendall's W, rank-biserial | 340 + pairwise |
 | Ablations | Wilcoxon signed-rank | none (exploratory) | rank-biserial | — |
-| Time-order control | Permutation (500) | Holm, 4 classifiers | — | 4 |
+| Time-order control | Permutation (500), one-sided | Holm, 5 classifiers | — | 5 |
 
 ---
 
@@ -285,7 +287,7 @@ Section 3. Holm correction across the four classifiers.
 
 1. Every split is by subject. No subject appears in both training and
    test data.
-2. All four classifiers are always reported. If one is called "best",
+2. All five classifiers are always reported. If one is called "best",
    it is stated that it was chosen after seeing the scores.
 3. Main results always use the default settings of Section 1.
 4. Every p-value is reported with its effect size and correction.
@@ -300,8 +302,8 @@ Section 3. Holm correction across the four classifiers.
 
 | Choice | Proposed convention to confirm |
 |---|---|
-| Correction for (b) vs (c) | Holm across the 4 classifiers |
-| Correction for permutation tests | Holm across all 12 main results (not per problem) |
+| Correction for (b) vs (c) | Holm across the 5 classifiers |
+| Correction for permutation tests | Holm across all 15 main results (not per problem) |
 | Number of permutations | 500, if runtime allows (CS-2) |
 | Feature-level correction | Benjamini–Hochberg FDR, per problem (BME) |
 | Bootstrap resamples | 10,000 |
@@ -313,4 +315,5 @@ Section 3. Holm correction across the four classifiers.
 
 | Date | What changed | Why | Results seen? |
 |---|---|---|---|
-| | | | |
+| 2026-12-14 | KNN added as a fifth classifier. Holm: 15 results against chance (was 12), 5 for (b) vs (c) and for drift (were 4). | Suggested by the supervising professor. | Only the E4 baseline (logistic regression, `control` and (a)). No KNN result. |
+| 2026-12-14 | Stated that the permutation test is one-sided. | The text said all tests are two-sided; the E6 code was already one-sided. | Same as above. |

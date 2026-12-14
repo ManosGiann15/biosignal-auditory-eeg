@@ -58,6 +58,9 @@ We run four.
       one. The side experiments also use all four. If we call one the best, we say it was chosen after seeing the
       scores, so its number is probably optimistic. p-values are corrected for testing four models (method set in M2).
 
+**Update 2026-12-14:** KNN is added as a fifth classifier, suggested by the supervising professor. Where
+decisions 1 and 3 say four, read five.
+
 ### 2. Which features do we treat as the main result? — BME leads
 - [x] Keep: **all features, each compared with the same person's resting EEG**
 - [ ] ✍️ Change to: ________
@@ -158,24 +161,24 @@ We give the computer a piece of brain signal and it guesses what the person was 
 
 ## Runs (what we do)
 
-**Main settings:** all features, all four classifiers, compared with the person's rest, 4 s windows with 50% overlap,
+**Main settings:** all features, all five classifiers, compared with the person's rest, 4 s windows with 50% overlap,
 EMD off. (If decision 2 changes, these change too.)
 
 | # | Run | Question it answers | Problems | Settings | How many | Task |
 |---|---|---|---|---|---|---|
 | 1 | Code check | Does our code work? | `control` | band power, logistic regression, no rest comparison | 1 | E4 |
 | 2 | Baseline | What does a simple model get? | `a` | same as run 1 | 1 | E4 |
-| 3 | Model comparison (**main results**) | How well can each classifier do? | `a`, `b`, `c` | all features; 4 classifiers, each with and without rest comparison | 24 | E5 |
-| 4 | Window size | Does window length or overlap matter? | `a`, `b`, `c` | main settings with 2, 4, 8 s and 0%, 50% (4 s / 50% is already in run 3) | 60 | M5 |
-| 5 | EMD | Does EMD cleaning help? | `a`, `b`, `c` | main settings, EMD on | 12 | M6 |
-| 6 | Time-order check | Can time passing alone be detected? | `drift` | main settings | 4 | M8 |
-| | | | | **Total** | **102** | |
+| 3 | Model comparison (**main results**) | How well can each classifier do? | `a`, `b`, `c` | all features; 5 classifiers, each with and without rest comparison | 30 | E5 |
+| 4 | Window size | Does window length or overlap matter? | `a`, `b`, `c` | main settings with 2, 4, 8 s and 0%, 50% (4 s / 50% is already in run 3) | 75 | M5 |
+| 5 | EMD | Does EMD cleaning help? | `a`, `b`, `c` | main settings, EMD on | 15 | M6 |
+| 6 | Time-order check | Can time passing alone be detected? | `drift` | main settings | 5 | M8 |
+| | | | | **Total** | **127** | |
 
 Then we study the results:
 
 | Step | Uses | Task |
 |---|---|---|
-| Luck (shuffle) test | the 12 main-settings results for `a`, `b`, `c` and the 4 of run 6, 500 shuffles each | E7, M8 |
+| Luck (shuffle) test | the 15 main-settings results for `a`, `b`, `c` and the 5 of run 6, 500 shuffles each | E7, M8 |
 | In-ear vs bone: which separates music types better? | main-settings runs for `b` and `c`, per classifier | M9 |
 | Which features does the model rely on? | main-settings runs for `a`, `b`, `c`, per classifier | M7 |
 | Does the rest comparison help? | pairs inside run 3 | M6 |
@@ -307,7 +310,7 @@ Feature sets: `bandpower` = `abspower` + `relpower` (40 columns); `all` = every 
 build(model_name, config)  -> (sklearn Pipeline, param_grid)
 ```
 
-- `model_name`: `logreg`, `lda`, `svm`, `rf`
+- `model_name`: `logreg`, `lda`, `svm`, `rf`, `knn`
 - Pipeline steps are always called `scale`, `select`, `clf` (so grid keys look like `select__k`, `clf__C`)
 
 ## B5 · Result files

@@ -98,12 +98,13 @@ PROBLEM_LABELS = {
 CHANCE_LEVELS = {"a": 1 / 2, "b": 1 / 3, "c": 1 / 3, "control": 1 / 2, "drift": 1 / 2}
 
 # Classifiers are told apart by marker, so that colour always keeps its meaning above.
-MODEL_MARKERS = {"logreg": "o", "lda": "s", "svm": "^", "rf": "D"}
+MODEL_MARKERS = {"logreg": "o", "lda": "s", "svm": "^", "rf": "D", "knn": "v"}
 MODEL_LABELS = {
     "logreg": "Logistic regression",
     "lda": "LDA",
     "svm": "SVM (RBF)",
     "rf": "Random forest",
+    "knn": "k nearest neighbours",
 }
 
 

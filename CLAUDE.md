@@ -72,7 +72,7 @@ subjects); most important features per problem + neurophysiological interpretati
 load → resample / band-pass + 50 Hz notch → detrend → baseline removal (test rest normalisation) → optional EMD
 per channel → windowing (length/overlap are parameters; start 4 s / 50 %) → features (absolute + relative band
 power delta–gamma, band ratios, spectral entropy, Hjorth, statistical moments, connectivity over the 6 channel
-pairs per band: coherence, PLV, wPLI) → classifiers (logistic regression, LDA, SVM-RBF, random forest; gradient
+pairs per band: coherence, PLV, wPLI) → classifiers (logistic regression, LDA, SVM-RBF, random forest, KNN; gradient
 boosting optional) → evaluate at **window level and recording level** (majority vote).
 
 ## Repo layout and module interfaces
@@ -97,5 +97,5 @@ repo and reproduces every table. These shared pieces need an owner too.
 - Fixed random seeds. Never commit `data/` or the course PDFs.
 - Run `python -m pytest` before committing.
 - Never pick the "best" classifier or feature set on the outer-fold scores and then present that score as an
-  unbiased estimate. There is no single primary classifier (team decision, S0): report all four, and if one is
+  unbiased estimate. There is no single primary classifier (team decision, S0): report all five, and if one is
   called best, say it was chosen after seeing the scores.
