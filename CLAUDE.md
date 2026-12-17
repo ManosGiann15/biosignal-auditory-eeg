@@ -40,6 +40,8 @@ own preprocessing. `Filtered_Data` is only a sanity check.
 - Raw values carry large DC offsets (hundreds to >1000 µV).
 - Not all segments are exactly 2 min: s03_ex07, s05_ex05, s17_ex10 are longer (consider capping at 120 s
   to keep classes balanced), s20_ex01_s03 is only 75 s.
+- **`s06_ex10` is an exact copy of `s05_ex10`** in the published dataset. It is left out of every result
+  (`exclude_recordings` in the config), so subject 6 is also left out of problem (c).
 - **Task order was identical for every subject**: ex05→06→07→08→09→10. Conduction method and music type are
   therefore confounded with time (fatigue, drowsiness, electrode drift). No analysis can separate them.
 - Non-native song depends on mother tongue (Italians heard Arabic, everyone else Italian). Neutral music is the

@@ -1,6 +1,10 @@
 
 seed: 42
 
+# Recordings never used in any result, as [subject, experiment, session].
+# s06_ex10 is an exact copy of s05_ex10 in the published dataset (the timestamps are subject 5's).
+exclude_recordings: [[6, 10, 0]]
+
 paths:
   raw: data/raw
   processed: data/processed

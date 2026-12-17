@@ -12,6 +12,7 @@ from sklearn.model_selection import GroupKFold, KFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from scripts.run_e5 import run_all
 from src.evaluate.cv import check_subject_split, run_nested_cv
 from src.evaluate.experiment import run_experiment, select_problem
 from src.evaluate.metrics import compute_metrics, majority_vote, per_subject_metrics
@@ -436,3 +437,58 @@ def test_every_model_gives_the_same_result_twice(model, tmp_path):
     second, _ = run_experiment(table_with_a_clue(), "b", "all", model, fake_config(tmp_path))
 
     pd.testing.assert_frame_equal(first, second)
+
+
+# --- recordings that are left out (s06_ex10 is a copy of s05_ex10) ---
+
+def test_excluded_recordings_are_never_used(tmp_path):
+    config = fake_config(tmp_path)
+    config["exclude_recordings"] = [[6, 10, 0]]
+
+    predictions, _ = run_experiment(fake_table(), "a", "all", "logreg", config)
+
+    used = set(zip(predictions["subject"], predictions["experiment"]))
+    assert (6, 10) not in used
+    assert (5, 10) in used and (6, 9) in used  # only that one recording is gone
+
+
+def test_default_config_leaves_out_the_copied_recording():
+    config = yaml.safe_load(Path("configs/default.yaml").read_text(encoding="utf-8"))
+
+    assert config["exclude_recordings"] == [[6, 10, 0]]
+
+
+# --- the E5 run script ---
+
+def test_e5_runs_with_and_without_rest_and_skips_saved_runs(tmp_path):
+    config = fake_config(tmp_path)
+
+    first = run_all(fake_table(), config, ["b"], ["logreg"])
+    again = run_all(fake_table(), config, ["b"], ["logreg", "lda"])
+
+    assert first == ["b__all__logreg__rest", "b__all__logreg__none"]
+    assert again == ["b__all__lda__rest", "b__all__lda__none"]
+    assert config["features"]["rest_normalise"] is False  # the caller's config is not changed
+
+
+# --- a person with a class missing is left out of that problem only ---
+
+def test_c_runs_without_the_person_who_lost_a_class(tmp_path):
+    config = fake_config(tmp_path)
+    config["exclude_recordings"] = [[6, 10, 0]]
+
+    predictions, _ = run_experiment(fake_table(), "c", "all", "logreg", config)
+
+    assert set(predictions["subject"]) == {1, 2, 3, 4, 5}
+
+
+def test_person_keeps_their_place_in_problems_they_have_every_class_for():
+    table = fake_table()
+    table = table[~((table["subject"] == 6) & (table["experiment"] == 10))]
+
+    rows_a, _ = select_problem(table, "a")
+    rows_c, y_c = select_problem(table, "c")
+
+    assert set(rows_a["subject"]) == {1, 2, 3, 4, 5, 6}
+    assert set(rows_c["subject"]) == {1, 2, 3, 4, 5}
+    assert len(rows_c) == len(y_c)

@@ -32,11 +32,23 @@ def select_problem(table, problem):
     }[problem]  # rows that the problem does not use get no label
 
     used = labels.notna()
-    return table[used], labels[used].astype(int)
+    rows, labels = table[used], labels[used].astype(int)
+
+    # a person with a class missing cannot be scored, so this problem leaves them out
+    complete = labels.groupby(rows["subject"]).transform("nunique") == labels.nunique()
+    return rows[complete], labels[complete]
+
+
+def drop_excluded(table, config):
+    """Table without the recordings listed in config["exclude_recordings"]."""
+    excluded = {tuple(r) for r in config.get("exclude_recordings", [])}
+    recordings = zip(table["subject"], table["experiment"], table["session"])
+    return table[[r not in excluded for r in recordings]]
 
 
 def run_experiment(table, problem, features, model_name, config, tag=""):
     """Cross-validate one model on one problem; write predictions, scores and summary."""
+    table = drop_excluded(table, config)
     columns = [c for c in table.columns
                if "__" in c and c.startswith(FEATURE_SETS[features])]
 

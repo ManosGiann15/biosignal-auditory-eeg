@@ -317,3 +317,5 @@ Section 3. Holm correction across the five classifiers.
 |---|---|---|---|
 | 2026-12-14 | KNN added as a fifth classifier. Holm: 15 results against chance (was 12), 5 for (b) vs (c) and for drift (were 4). | Suggested by the supervising professor. | Only the E4 baseline (logistic regression, `control` and (a)). No KNN result. |
 | 2026-12-14 | Stated that the permutation test is one-sided. | The text said all tests are two-sided; the E6 code was already one-sided. | Same as above. |
+| 2026-12-14 | `s06_ex10` is left out of every result. (c) and (b) vs (c) therefore use 19 subjects: subject 6 has no neutral bone recording. (a) and (b) keep 20. | `s06_ex10` is an exact copy of `s05_ex10` in the published dataset. | Only the E4 baseline (it showed (a) with and without the copy). Nothing on (b) or (c). |
+| 2026-12-14 | E5 run before the team approved this plan. | Decided by CS-2. | Same as above. |
