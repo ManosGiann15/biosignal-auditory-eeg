@@ -7,6 +7,7 @@ exclude_recordings: [[6, 10, 0]]
 
 paths:
   raw: data/raw
+  parquet: data/parquet
   processed: data/processed
   results: results
 
@@ -62,3 +63,8 @@ models:
 
 permutation:
   n: 500
+
+# D8 — Main pipeline execution
+run:
+  problems: [a, b, c]
+  features: all
