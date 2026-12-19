@@ -3,6 +3,8 @@
 
 from pathlib import Path
 from urllib.request import urlopen
+from urllib.error import HTTPError
+from time import sleep, time_ns
 import hashlib
 import shutil
 
@@ -62,6 +64,39 @@ def verify_checksum(path, expected_hash):
 # 4. Download a file
 # ==================================================
 
+def _open_download(url):
+    """Retry transient HTTP failures with bounded backoff."""
+
+    retryable = {429, 500, 502, 503, 504}
+
+    for attempt in range(3):
+        request_url = url
+
+        if attempt:
+            separator = "&" if "?" in url else "?"
+            request_url = (
+                f"{url}{separator}retry={time_ns()}"
+            )
+
+        try:
+            return urlopen(request_url, timeout=60)
+
+        except HTTPError as error:
+            if error.code not in retryable or attempt == 2:
+                raise
+
+            error.close()
+
+            delay = 2 ** (attempt + 1)
+
+            print(
+                f"HTTP {error.code}: retrying in {delay}s "
+                f"({attempt + 2}/3)"
+            )
+
+            sleep(delay)
+
+
 def download_file(relative_path, destination,
                   expected_hash=None):
     """Download a file from PhysioNet."""
@@ -83,7 +118,7 @@ def download_file(relative_path, destination,
 
     try:
 
-        with urlopen(url, timeout=60) as response:
+        with _open_download(url) as response:
             with open(temporary, "wb") as file:
                 shutil.copyfileobj(response, file)
 
