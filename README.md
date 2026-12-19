@@ -6724,3 +6724,117 @@ benefits have not been established.
 
 The optional configuration is available for the
 subsequent M6 experimental evaluation.
+
+## D8 — Unified analysis pipeline
+
+D8 connects the existing dataset acquisition, preprocessing,
+windowing, feature extraction, resting-state normalisation,
+classification and results-export implementations through
+the root-level run.py entry point.
+
+### Execution
+
+From the repository root, with the requirements installed:
+
+    python run.py
+
+The default configuration is configs/default.yaml.
+The main execution includes problems (a), (b) and (c),
+all five classifiers, and both resting-state
+normalisation conditions (30 experiments).
+
+For an existing local dataset:
+
+    python run.py --skip-download
+
+For an independent results directory:
+
+    python run.py --results results/another_run
+
+Alternative configurations can be supplied using --config.
+
+The runner regenerates the feature table rather than
+automatically trusting potentially outdated cached features.
+It refuses to execute when the selected results directory
+already contains a classification summary.
+
+### Processing sequence
+
+1. Download, verify and convert the required dataset.
+2. Apply D3 preprocessing, optional D7 EMD and D4 windowing.
+3. Generate and validate all 170 numerical features using F7.
+4. Apply recording exclusions and D6 normalisation through
+   the existing evaluation implementation.
+5. Execute subject-wise classification.
+6. Export predictions, per-subject metrics and summary CSVs.
+
+EMD remains disabled by default.
+Rest normalisation is evaluated both with and without
+the transformation.
+
+The duplicate recording s06_ex10_s00 is excluded during
+classification, not during dataset-wide feature generation.
+
+### Download reliability
+
+Transient HTTP errors 429, 500, 502, 503 and 504 are handled
+using at most three connection-opening attempts.
+
+Retries use delays of two and four seconds and a fresh
+URL query parameter. Existing SHA-256 integrity verification
+and incomplete-file cleanup remain unchanged.
+
+The retry mechanism does not guarantee recovery from
+prolonged server outages or interrupted response streams.
+
+### Acceptance validation
+
+A temporary fresh clone containing no previously downloaded
+EEG data or generated features was tested independently.
+
+The controlled configuration used problem (a), logistic
+regression, all 170 features, the existing hyperparameter
+grid, both rest-normalisation conditions and two parallel
+workers. The existing Python environment was reused.
+
+| Validation requirement | Result |
+|---|---|
+| D8 integration tests | 9/9 passed |
+| Download retry tests | 5/5 passed |
+| Original repository regression | 358/358 passed |
+| Fresh-clone regression | 358/358 passed |
+| Independently acquired files verified | 241/241 |
+| EEG recordings converted | 240/240 |
+| Full feature table | 14,134 x 175 |
+| Feature cells compared exactly | 2,473,450 |
+| Controlled classification experiments | 2/2 |
+| Classification output files compared | 5 |
+| Classification cells compared exactly | 112,872 |
+| Total cells compared exactly | 2,586,322 |
+| Numerical differences | 0 |
+
+The final successful invocation took 538.53 seconds.
+This excludes earlier interrupted download attempts.
+
+Download interruptions were recovered through checksum-verified
+file reuse and a targeted remote download using a fresh
+query parameter. No EEG data were copied from the original
+project into the temporary clone.
+
+The regenerated feature table and all five controlled
+classification result files were numerically identical
+between the original and fresh repositories.
+
+### Scope and limitations
+
+The controlled test validates end-to-end software integration
+and reproducibility. It does not establish completion of all
+30 default classification experiments or the separate
+ablation and permutation workloads.
+
+An earlier full default execution completed the 12 logistic
+regression and LDA experiments before it was interrupted
+during the SVM stage following parallel worker warnings.
+
+Completion of the full E5 computational workload remains
+a separate subsequent activity.

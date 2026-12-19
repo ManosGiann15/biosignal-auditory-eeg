@@ -160,7 +160,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: D3 · Waiting on you: D9, M6 · Milestone: full pipeline</sub>
 
-- [ ] **D8 · Run script and configs** (3 h)
+- [x] **D8 · Run script and configs** (3 h)
 
   Connect everyone's parts so the whole analysis runs with one command.
 

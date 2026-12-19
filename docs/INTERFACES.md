@@ -2326,6 +2326,59 @@ has been performed.
 Further methodology, experimental results and limitations
 are documented in `README.md`.
 
+
+### D8 implementation — Unified pipeline execution
+
+The root-level run.py connects the existing D2-D7,
+F7 and E5 implementations.
+
+    python run.py
+
+The existing configs/default.yaml configuration is extended
+with paths.parquet, run.problems and run.features.
+
+The classifier list is obtained from the existing models
+configuration. Scientific default settings remain unchanged.
+
+Optional execution arguments:
+
+- --config: alternative configuration file.
+- --results: independent results directory.
+- --skip-download: use an existing local dataset.
+
+Feature generation remains the responsibility of F7.
+Recording exclusion and resting-state normalisation remain
+the responsibility of the existing evaluation pipeline.
+
+The D2 download implementation now retries transient HTTP
+errors using bounded backoff without bypassing checksum checks.
+
+#### D8 validation outcome
+
+- 9/9 dedicated pipeline integration tests passed.
+- 5/5 download retry tests passed.
+- 358/358 regression tests passed in both repositories.
+- Independently acquired 241 required files were verified.
+- All 240 EEG recordings were converted and processed.
+- The complete 14,134-row, 175-column feature table was rebuilt.
+- Two controlled logistic regression experiments completed.
+- Five classification result files were independently regenerated.
+- Exactly 2,586,322 cells agreed across features and results.
+
+Fresh-clone validation used the existing Python environment,
+a reduced classification configuration and resumed downloads
+following HTTP interruptions.
+
+All existing scientific preprocessing and feature-table
+interfaces remain unchanged.
+
+Full E5 execution, ablations and permutation testing remain
+separate activities.
+
+Further execution instructions and validation limitations
+are documented in README.md.
+
+
 ## Change log
 
 | What changed | Who | Team told? |
@@ -2337,3 +2390,4 @@ are documented in `README.md`.
 | 2026-12-10 — D6: Implemented configurable per-subject resting-state feature normalisation using EX01 and EX02, population SD (ddof=0), and independent participant-feature reference statistics. Added `features.rest_normalise` and the supporting `compute_rest_statistics()` and `normalise_features()` functions. Preserved the existing B3 feature-table contract. Passed 61 D6 unit tests, all four dedicated acceptance tests, and 189 complete regression tests. Validated 14,134 synthetic windows, 170 features, 3,400 subject-feature reference combinations, and 2,402,780 numerical feature values. Generated three diagnostic CSV files and five scientific figures. Real EEG feature validation and D8 integration remain pending. | Giannis (CS-1) | Yes |
 | 2026-12-11 — D7: Implemented optional independent channel-wise EMD, complete reconstruction and configurable first-IMF removal. EMD remains disabled by default. Validated five synthetic experiments, 240 real EEG recordings and 960 channel decompositions. Passed 83 dedicated EMD tests and 272 regression tests. Generated eight principal diagnostic CSV tables and twelve scientific figures. Refactored the D7 implementation while preserving scientific results. Existing preprocessing and feature-table interfaces remain unchanged. M6 classification evaluation and D8 integration remain pending. | Giannis (CS-1) | Yes |
 | 2026-12-12 — M1: Added the shared figure style: `configs/figure.mplstyle` and `src/figure_style.py` (`use_style()`, `save_figure()`, `add_chance_line()`, fixed colour-blind-safe colours per condition and conduction, chance levels, labels). Example in `docs/figures/style_example.png` (`python -m scripts.example_figure`). No existing interface changed. | Giorgos (MAT) | Not yet |
+| 2026-12-19 — D8: Added unified run.py execution, configuration-driven experiment selection and bounded HTTP download retries. Passed 9 pipeline tests, 5 retry tests and 358 complete regression tests. Validated independent dataset acquisition and controlled end-to-end execution in a fresh clone. Exact agreement across 2,586,322 feature and classification cells. Full E5 execution remains pending. | Giannis (CS-1) | Yes |
