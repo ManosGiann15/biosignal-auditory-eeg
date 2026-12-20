@@ -184,7 +184,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: D7, M1 · Waiting on you: D10, M10 · Milestone: results</sub>
 
-- [ ] **D10 · Report section: data and preprocessing** (2 h) ⛔
+- [x] **D10 · Report section: data and preprocessing** (2 h)
 
   Write up how the data were loaded and cleaned, so someone else could repeat it.
 

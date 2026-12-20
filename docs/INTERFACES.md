@@ -2437,8 +2437,8 @@ and default configuration.
 The report was delivered to Zoe in editable Word and
 PDF formats on 2026-12-20.
 
-Report handover is complete. Shared-draft integration
-and final report numbering remain to be confirmed.
+Report handover and acceptance into the shared draft
+were confirmed by Zoe on 2026-12-20. D10 is complete.
 
 No production interfaces or configuration schemas
 were changed.
@@ -2457,4 +2457,4 @@ were changed.
 | 2026-12-19 — D8: Added unified run.py execution, configuration-driven experiment selection and bounded HTTP download retries. Passed 9 pipeline tests, 5 retry tests and 358 complete regression tests. Validated independent dataset acquisition and controlled end-to-end execution in a fresh clone. Exact agreement across 2,586,322 feature and classification cells. Full E5 execution remains pending. | Giannis (CS-1) | Yes |
 | 2026-12-20 — D9: Added three report-ready preprocessing figures using shared M1 styling, 300-DPI PNG and PDF exports. Validated 55.9861 dB PSD reduction at 50 Hz and complete EMD reconstruction. Passed 7 dedicated tests and 365 regression tests. No existing scientific processing interfaces changed. | Giannis (CS-1) | Not yet |
 | 2026-12-20 — D9 refinement: Harmonized preprocessing figures with the D7 colour palette and added scientific annotations, IMF frequency peaks and reconstruction diagnostics. Preserved numerical results. Passed 7 dedicated tests and 365 regression tests at commit 346ec93. | Giannis (CS-1) | Zoe notified through D10 handover |
-| 2026-12-20 — D10: Prepared the scientific data and preprocessing report, including final D9 figures, methodology, unusual recording durations, configuration parameters and scientific limitations. Delivered editable Word and PDF versions to Zoe. Shared-draft integration remains to be confirmed. | Giannis (CS-1) | Zoe notified |
+| 2026-12-20 — D10: Prepared the scientific data and preprocessing report, including final D9 figures, methodology, unusual recording durations, configuration parameters and scientific limitations. Delivered editable Word and PDF versions to Zoe. Shared-draft acceptance confirmed by Zoe. D10 completed. | Giannis (CS-1) | Zoe notified |
