@@ -7039,3 +7039,37 @@ with Zoe.
 
 D10 does not introduce changes to existing scientific
 algorithms, configuration settings or data interfaces.
+
+## D12 — Presentation
+
+D12 presents the dataset and scientific preprocessing
+methodology developed during the preceding CS-1 tasks.
+
+### Presentation deliverables
+
+Two presentation versions were prepared:
+
+- A concise three-slide presentation covering the dataset,
+  preprocessing methodology and before/after EEG comparison.
+- An extended ten-slide analytical presentation covering
+  dataset acquisition, integrity verification, conventional
+  filtering, windowing, signal quality, recording exclusions,
+  resting-state normalisation, EMD and reproducibility.
+
+The presentations use the final D9 figures, the D7 colour
+palette and the scientific methodology documented in D10.
+
+Both versions include speaker notes.
+
+### Acceptance and handover
+
+The presentation materials were delivered to Zoe, who
+confirmed integration into the shared team PowerPoint.
+
+The presentation duration was agreed and a timed
+rehearsal was completed.
+
+D12 is complete.
+
+No scientific algorithms, configuration settings or
+production interfaces were modified.

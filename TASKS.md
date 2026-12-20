@@ -207,7 +207,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: D8, E7, F9, M5, M6, M7, M8, M9 · Waiting on you: S2 · Milestone: results</sub>
 
-- [ ] **D12 · Slides: data and preprocessing** (2 h) ⛔
+- [x] **D12 · Slides: data and preprocessing** (2 h)
 
   Your part of the presentation.
 

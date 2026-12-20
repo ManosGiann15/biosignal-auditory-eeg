@@ -2443,6 +2443,22 @@ were confirmed by Zoe on 2026-12-20. D10 is complete.
 No production interfaces or configuration schemas
 were changed.
 
+
+### D12 implementation — Data and preprocessing presentation
+
+Prepared concise and extended presentations containing
+the established D2-D10 scientific methodology.
+
+The presentation materials were delivered to Zoe and
+integrated into the shared team PowerPoint.
+
+The allotted presentation time was agreed and
+the timed rehearsal was completed.
+
+No production interfaces or scientific settings changed.
+
+D12 acceptance requirements are satisfied.
+
 ## Change log
 
 | What changed | Who | Team told? |
@@ -2458,3 +2474,4 @@ were changed.
 | 2026-12-20 — D9: Added three report-ready preprocessing figures using shared M1 styling, 300-DPI PNG and PDF exports. Validated 55.9861 dB PSD reduction at 50 Hz and complete EMD reconstruction. Passed 7 dedicated tests and 365 regression tests. No existing scientific processing interfaces changed. | Giannis (CS-1) | Not yet |
 | 2026-12-20 — D9 refinement: Harmonized preprocessing figures with the D7 colour palette and added scientific annotations, IMF frequency peaks and reconstruction diagnostics. Preserved numerical results. Passed 7 dedicated tests and 365 regression tests at commit 346ec93. | Giannis (CS-1) | Zoe notified through D10 handover |
 | 2026-12-20 — D10: Prepared the scientific data and preprocessing report, including final D9 figures, methodology, unusual recording durations, configuration parameters and scientific limitations. Delivered editable Word and PDF versions to Zoe. Shared-draft acceptance confirmed by Zoe. D10 completed. | Giannis (CS-1) | Zoe notified |
+| 2026-12-20 — D12: Prepared three-slide and ten-slide data and preprocessing presentations using the final D9 figures and D10 methodology. Delivered to Zoe, confirmed integration into the shared PowerPoint and completed the timed rehearsal. D12 completed. | Giannis (CS-1) | Zoe notified |
