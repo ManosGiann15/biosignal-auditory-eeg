@@ -17,7 +17,6 @@ from scipy.signal import welch
 from src.data.loader import CHANNELS, load_signal
 from src.figure_style import (
     FULL_WIDTH,
-    OKABE_ITO,
     use_style,
     save_figure,
 )
@@ -43,11 +42,12 @@ DURATION_S = 4.0
 OUTPUT_FOLDER = "d9"
 FORMATS = ("png", "pdf")
 
-RAW_COLOR = "#888888"
-FILTERED_COLOR = OKABE_ITO["blue"]
-IMF_COLOR = OKABE_ITO["bluish_green"]
-RESIDUE_COLOR = OKABE_ITO["reddish_purple"]
-NOTCH_COLOR = OKABE_ITO["vermillion"]
+RAW_COLOR = "#64748b"
+FILTERED_COLOR = "#0f766e"
+IMF_COLOR = "#0f766e"
+RESIDUE_COLOR = "#2563eb"
+NOTCH_COLOR = "#b91c1c"
+PASSBAND_COLOR = "#d97706"
 
 
 def display_interval(signal, fs):
@@ -73,7 +73,7 @@ def plot_raw_vs_filtered(raw, filtered, fs):
     fig, axes = plt.subplots(
         2,
         1,
-        figsize=(FULL_WIDTH, 4.0),
+        figsize=(FULL_WIDTH, 4.65),
         sharex=True,
         layout="constrained",
     )
@@ -105,7 +105,17 @@ def plot_raw_vs_filtered(raw, filtered, fs):
 
     fig.suptitle(
         f"{RECORDING}, {CHANNEL} — Before and after filtering\n"
-        "Independent amplitude scales"
+        "Independent amplitude scales",
+        fontweight="bold",
+        fontsize=10,
+    )
+
+    fig.supxlabel(
+        f"Full-recording SD: raw {np.std(raw):.3f} µV | "
+        f"filtered {np.std(filtered):.3f} µV\n"
+        "Illustrative 4-second excerpt; EMD disabled.",
+        fontsize=7,
+        color="#475569",
     )
 
     return fig
@@ -143,14 +153,14 @@ def plot_psd(raw, filtered, fs, config):
     )
 
     fig, ax = plt.subplots(
-        figsize=(FULL_WIDTH, 3.8),
+        figsize=(FULL_WIDTH, 4.35),
         layout="constrained",
     )
 
     ax.axvspan(
         low,
         high,
-        color="0.5",
+        color=PASSBAND_COLOR,
         alpha=0.08,
         label=f"Nominal passband ({low}–{high} Hz)",
     )
@@ -185,7 +195,16 @@ def plot_psd(raw, filtered, fs, config):
     ax.set_ylabel("PSD (µV²/Hz)")
 
     ax.set_title(
-        f"{RECORDING}, {CHANNEL} — Power spectral density"
+        f"{RECORDING}, {CHANNEL} — Power spectral density",
+        fontweight="bold",
+    )
+
+    fig.supxlabel(
+        "Full-recording Welch PSD: Hann window, "
+        "4 s segments, 50% overlap.\n"
+        "50 Hz reduction reflects combined conventional preprocessing.",
+        fontsize=7,
+        color="#475569",
     )
 
     ax.legend(loc="lower left")
@@ -213,6 +232,17 @@ def plot_psd(raw, filtered, fs, config):
     return fig
 
 
+def dominant_frequency(signal, fs):
+    """Dominant frequency using the existing Welch PSD settings."""
+
+    frequencies, power = calculate_psd(signal, fs)
+
+    if not np.isfinite(power).all() or np.max(power) <= 0:
+        return None
+
+    return float(frequencies[np.argmax(power)])
+
+
 def plot_emd(filtered, imfs, residue, fs):
     """Figure D9.3: Display all IMFs and the retained residue."""
 
@@ -227,7 +257,7 @@ def plot_emd(filtered, imfs, residue, fs):
     n_rows = (len(components) + 1) // 2
 
     fig = plt.figure(
-        figsize=(FULL_WIDTH, max(4.0, (n_rows + 1) * 0.95)),
+        figsize=(FULL_WIDTH, max(4.0, (n_rows + 1) * 1.05)),
         layout="constrained",
     )
 
@@ -251,7 +281,7 @@ def plot_emd(filtered, imfs, residue, fs):
             time,
             segment,
             color=color,
-            linewidth=0.75,
+            linewidth=0.65,
         )
 
         ax.set_title(
@@ -281,7 +311,7 @@ def plot_emd(filtered, imfs, residue, fs):
         input_ax,
         filtered,
         "Filtered EEG input",
-        FILTERED_COLOR,
+        RAW_COLOR,
     )
 
     for i, (label, component, color) in enumerate(components):
@@ -306,13 +336,48 @@ def plot_emd(filtered, imfs, residue, fs):
             bottom=bottom,
         )
 
+        if label.startswith("IMF "):
+            peak = dominant_frequency(component, fs)
+
+            peak_label = (
+                f"{peak:.2f} Hz peak"
+                if peak is not None
+                else "Peak unavailable"
+            )
+
+            ax.set_title(
+                peak_label,
+                loc="right",
+                fontsize=7,
+                color="#475569",
+            )
+
     fig.supylabel("Amplitude (µV)", fontsize=9)
-    fig.supxlabel("Time (s)", fontsize=9)
+    reconstructed = reconstruct_channel(
+        imfs,
+        residue,
+        drop_imfs=[],
+    )
+
+    error = np.max(
+        np.abs(filtered - reconstructed)
+    )
+
+    fig.supxlabel(
+        "Time (s)\n"
+        f"Full recording: {len(filtered) / fs:.1f} s | "
+        f"Reconstruction error: {error:.2e} µV\n"
+        "IMF peaks: full-recording Welch PSD, 4 s segments.\n"
+        "All components retained; decomposition does not establish artifact removal.",
+        fontsize=7,
+        color="#475569",
+    )
 
     fig.suptitle(
         f"{RECORDING}, {CHANNEL} — EMD decomposition\n"
         f"{len(imfs)} IMFs and residue; independent amplitude scales",
         fontsize=10,
+        fontweight="bold",
     )
 
     return fig
