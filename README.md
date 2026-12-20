@@ -6838,3 +6838,102 @@ during the SVM stage following parallel worker warnings.
 
 Completion of the full E5 computational workload remains
 a separate subsequent activity.
+
+## D9 — Report-ready preprocessing figures
+
+D9 generates three report-ready figures using the existing
+D3 preprocessing pipeline, D7 empirical mode decomposition
+implementation and M1 shared figure styling utilities.
+
+### Execution
+
+From the repository root, with the dataset already prepared:
+
+    python -m scripts.visualize_d9
+
+The figures are saved in results/figures/d9/ in both
+300-DPI PNG and PDF formats.
+
+| Figure | Filename stem |
+|---|---|
+| Raw versus filtered EEG | 01_raw_vs_filtered |
+| Power spectral density | 02_power_spectral_density |
+| EMD decomposition | 03_emd_decomposition |
+
+Generated figures are local outputs and can be regenerated
+using the visualization script.
+
+### Real EEG demonstration
+
+All three figures use subject 1, experiment 5, channel F8.
+
+The complete recording contains 24,000 samples at 200 Hz,
+corresponding to 120 seconds of EEG.
+
+The time-domain and EMD figures display the fixed interval
+from 10 to 14 seconds.
+
+Conventional preprocessing is applied to the full recording
+with EMD disabled. The frequency-domain comparison uses
+Welch PSD estimation with a Hann window, four-second
+segments and 50% overlap.
+
+EMD is demonstrated separately by decomposing the complete
+conventionally filtered channel before extracting the
+display interval.
+
+### Numerical validation
+
+| Measurement | Result |
+|---|---:|
+| Recording duration | 120 s |
+| Sampling frequency | 200 Hz |
+| Samples | 24,000 |
+| Raw PSD at 50 Hz | 115.20545 µV²/Hz |
+| Filtered PSD at 50 Hz | 0.00029031369 µV²/Hz |
+| PSD reduction at 50 Hz | 55.9861 dB |
+| Extracted IMFs | 15 |
+| Maximum EMD reconstruction error | 4.44e-16 µV |
+
+### Software and output validation
+
+| Validation requirement | Result |
+|---|---|
+| Dedicated D9 tests | 7/7 passed |
+| Complete regression suite | 365/365 passed |
+| Report figures | 3/3 |
+| Generated output files | 6/6 |
+| PNG resolution | 300 DPI |
+| PDF format validation | 3/3 passed |
+| Visual inspection | Passed |
+
+Dedicated tests are available in:
+
+    tests/test_visualize_d9.py
+
+Run them using:
+
+    python -m pytest tests/test_visualize_d9.py -v
+
+### Scientific interpretation and limitations
+
+The 50 Hz PSD reduction describes the combined effect of
+conventional preprocessing, rather than the isolated
+contribution of the notch filter alone.
+
+The displayed recording is an illustrative real-data
+example, not a population-wide estimate of filtering
+performance.
+
+The EMD figure includes all extracted IMFs and the retained
+residue. No IMF is removed in this demonstration.
+
+The decomposition does not establish that any individual
+IMF represents a physiological artifact.
+
+Independent amplitude scales are explicitly identified
+in the time-domain and EMD figures.
+
+D9 does not modify existing preprocessing algorithms,
+scientific configuration settings, feature tables or
+classification outputs.

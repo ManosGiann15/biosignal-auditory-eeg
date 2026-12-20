@@ -172,7 +172,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: CS-1 · Wait for: D4, D6, E3, F7 · Waiting on you: D11 · Milestone: full pipeline</sub>
 
-- [ ] **D9 · Preprocessing figures** (2 h) ⛔
+- [x] **D9 · Preprocessing figures** (2 h)
 
   Pictures that show what the cleaning does.
 

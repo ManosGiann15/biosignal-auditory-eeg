@@ -2379,6 +2379,44 @@ Further execution instructions and validation limitations
 are documented in README.md.
 
 
+### D9 implementation — Preprocessing figures
+
+Execution from the repository root:
+
+    python -m scripts.visualize_d9
+
+Implementation: scripts/visualize_d9.py
+
+Tests: tests/test_visualize_d9.py
+
+D9 reuses the established data-loading, D3 preprocessing,
+D7 EMD and M1 figure-style interfaces.
+
+It generates three report-ready figures in
+results/figures/d9/, each in 300-DPI PNG and PDF formats.
+
+The demonstration uses s01_ex05, channel F8, at 200 Hz,
+with the fixed 10–14 second display interval.
+
+Filtering, Welch PSD estimation and EMD decomposition
+operate on the complete recording.
+
+Validation outcomes:
+
+- Three figures and six output files generated.
+- 55.9861 dB reduction in PSD at 50 Hz.
+- Fifteen IMFs and residue displayed without IMF removal.
+- Maximum reconstruction error of 4.44e-16 µV.
+- Seven dedicated tests passed.
+- All 365 regression tests passed.
+- All PNG resolution and PDF format checks passed.
+- Final visual inspection passed.
+
+No existing scientific processing interfaces were changed.
+
+The figures support the D10 preprocessing report section
+and M10 final results presentation.
+
 ## Change log
 
 | What changed | Who | Team told? |
@@ -2391,3 +2429,4 @@ are documented in README.md.
 | 2026-12-11 — D7: Implemented optional independent channel-wise EMD, complete reconstruction and configurable first-IMF removal. EMD remains disabled by default. Validated five synthetic experiments, 240 real EEG recordings and 960 channel decompositions. Passed 83 dedicated EMD tests and 272 regression tests. Generated eight principal diagnostic CSV tables and twelve scientific figures. Refactored the D7 implementation while preserving scientific results. Existing preprocessing and feature-table interfaces remain unchanged. M6 classification evaluation and D8 integration remain pending. | Giannis (CS-1) | Yes |
 | 2026-12-12 — M1: Added the shared figure style: `configs/figure.mplstyle` and `src/figure_style.py` (`use_style()`, `save_figure()`, `add_chance_line()`, fixed colour-blind-safe colours per condition and conduction, chance levels, labels). Example in `docs/figures/style_example.png` (`python -m scripts.example_figure`). No existing interface changed. | Giorgos (MAT) | Not yet |
 | 2026-12-19 — D8: Added unified run.py execution, configuration-driven experiment selection and bounded HTTP download retries. Passed 9 pipeline tests, 5 retry tests and 358 complete regression tests. Validated independent dataset acquisition and controlled end-to-end execution in a fresh clone. Exact agreement across 2,586,322 feature and classification cells. Full E5 execution remains pending. | Giannis (CS-1) | Yes |
+| 2026-12-20 — D9: Added three report-ready preprocessing figures using shared M1 styling, 300-DPI PNG and PDF exports. Validated 55.9861 dB PSD reduction at 50 Hz and complete EMD reconstruction. Passed 7 dedicated tests and 365 regression tests. No existing scientific processing interfaces changed. | Giannis (CS-1) | Not yet |
