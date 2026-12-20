@@ -2417,6 +2417,32 @@ No existing scientific processing interfaces were changed.
 The figures support the D10 preprocessing report section
 and M10 final results presentation.
 
+### D10 implementation — Data and preprocessing report
+
+D10 documents the established D1-D9 methodology for
+integration into the shared scientific report.
+
+The report describes dataset acquisition, preprocessing,
+windowing, signal quality, recording exclusions,
+resting-state normalisation and optional EMD.
+
+The three final D9 figures use the D7 colour palette
+and enhanced scientific annotations introduced in
+commit 346ec93.
+
+The scientific settings and reported numerical results
+remain consistent with the existing implementation
+and default configuration.
+
+The report was delivered to Zoe in editable Word and
+PDF formats on 2026-12-20.
+
+Report handover is complete. Shared-draft integration
+and final report numbering remain to be confirmed.
+
+No production interfaces or configuration schemas
+were changed.
+
 ## Change log
 
 | What changed | Who | Team told? |
@@ -2430,3 +2456,5 @@ and M10 final results presentation.
 | 2026-12-12 — M1: Added the shared figure style: `configs/figure.mplstyle` and `src/figure_style.py` (`use_style()`, `save_figure()`, `add_chance_line()`, fixed colour-blind-safe colours per condition and conduction, chance levels, labels). Example in `docs/figures/style_example.png` (`python -m scripts.example_figure`). No existing interface changed. | Giorgos (MAT) | Not yet |
 | 2026-12-19 — D8: Added unified run.py execution, configuration-driven experiment selection and bounded HTTP download retries. Passed 9 pipeline tests, 5 retry tests and 358 complete regression tests. Validated independent dataset acquisition and controlled end-to-end execution in a fresh clone. Exact agreement across 2,586,322 feature and classification cells. Full E5 execution remains pending. | Giannis (CS-1) | Yes |
 | 2026-12-20 — D9: Added three report-ready preprocessing figures using shared M1 styling, 300-DPI PNG and PDF exports. Validated 55.9861 dB PSD reduction at 50 Hz and complete EMD reconstruction. Passed 7 dedicated tests and 365 regression tests. No existing scientific processing interfaces changed. | Giannis (CS-1) | Not yet |
+| 2026-12-20 — D9 refinement: Harmonized preprocessing figures with the D7 colour palette and added scientific annotations, IMF frequency peaks and reconstruction diagnostics. Preserved numerical results. Passed 7 dedicated tests and 365 regression tests at commit 346ec93. | Giannis (CS-1) | Zoe notified through D10 handover |
+| 2026-12-20 — D10: Prepared the scientific data and preprocessing report, including final D9 figures, methodology, unusual recording durations, configuration parameters and scientific limitations. Delivered editable Word and PDF versions to Zoe. Shared-draft integration remains to be confirmed. | Giannis (CS-1) | Zoe notified |

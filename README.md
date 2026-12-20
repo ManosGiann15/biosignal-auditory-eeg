@@ -6937,3 +6937,103 @@ in the time-domain and EMD figures.
 D9 does not modify existing preprocessing algorithms,
 scientific configuration settings, feature tables or
 classification outputs.
+
+### Final D9 visualization refinement
+
+Commit 346ec93 harmonizes the D9 preprocessing figures
+with the D7 scientific colour palette while preserving
+the shared M1 figure styling.
+
+The updated figures include:
+
+- Consistent baseline, filtered-signal and IMF colours.
+- Bold scientific headings and explanatory footers.
+- Full-recording standard deviation annotations.
+- Dominant IMF frequencies estimated using Welch PSD.
+- EMD reconstruction diagnostics.
+
+All fifteen IMFs and the residue are displayed without
+removing any component in the D9 demonstration.
+
+The four-second Welch segments provide 0.25 Hz frequency
+spacing. The lowest-frequency annotations should not be
+interpreted as precise physiological oscillation frequencies.
+
+Real-data figure generation preserved the original
+55.9861 dB PSD reduction at 50 Hz and reconstruction
+error of 4.44e-16 microvolts.
+
+All seven dedicated D9 tests and all 365 regression tests
+passed after the visualization refinement.
+
+## D10 — Data and preprocessing report
+
+D10 documents the dataset acquisition, validation,
+preprocessing and preparation methodology for the
+shared scientific report.
+
+### Scientific coverage
+
+The report includes:
+
+1. Dataset source, acquisition protocol and EEG channels.
+2. Dataset integrity verification and Parquet conversion.
+3. Linear detrending and conventional filtering.
+4. Duration capping and sliding-window segmentation.
+5. Recordings with non-standard durations.
+6. Signal quality assessment and recording exclusion.
+7. Participant-specific resting-state feature normalisation.
+8. Optional EMD methodology and scientific justification.
+9. Final D9 preprocessing figures.
+10. Reproducibility instructions and scientific limitations.
+
+### Consistency with the implementation
+
+| Parameter | Value |
+|---|---|
+| Original participants | 20 |
+| Original recordings | 240 |
+| Eligible recordings | 239 |
+| Sampling frequency | 200 Hz |
+| Maximum recording duration | 120 s |
+| Notch frequency | 50 Hz |
+| Notch quality factor | 30 |
+| Bandpass | 1-45 Hz |
+| Butterworth prototype order | 4 |
+| Window duration | 4 s |
+| Window overlap | 50% |
+| Original feature-table windows | 14,134 |
+| Eligible windows after exclusion | 14,075 |
+| Numerical features | 170 |
+| Default EMD | Disabled |
+| Default rest normalisation | Enabled |
+
+The report distinguishes the complete dataset inventory
+from the downstream classification eligibility criteria.
+
+The duplicate recording s06_ex10_s00 is excluded from
+downstream analysis without modifying the original
+dataset or the complete generated feature table.
+
+### Report deliverables
+
+- Biosignals_D10_Data_and_Preprocessing.docx
+- Biosignals_D10_Data_and_Preprocessing.pdf
+
+The revised standalone report contains six pages,
+three enhanced D9 figures, the unusual-recording
+duration table and dataset references.
+
+The editable document and PDF were delivered separately
+to Zoe for integration into the shared report.
+
+### Handover status
+
+Report preparation and handover were completed on
+2026-12-20. Zoe was notified and received both formats.
+
+Final shared-draft integration, citation formatting
+and section numbering remain to be confirmed.
+
+D10 does not introduce changes to existing scientific
+algorithms, configuration settings or data interfaces.
