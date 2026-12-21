@@ -599,7 +599,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: MAT · Wait for: E5, E6 · Waiting on you: D11, M11, N9 · Milestone: results</sub>
 
-- [ ] **M9 · (b) vs (c) on real results** (2 h) ⛔
+- [x] **M9 · (b) vs (c) on real results** (2 h) ⛔
 
   Answer the in-ear vs bone question with real numbers.
 
