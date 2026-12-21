@@ -648,7 +648,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 **You hand over:** Zotero library, participant table, expectation table, introduction, discussion.  
 **You present:** the background, interpretation and limitations.
 
-- [ ] **N1 · Zotero library and verification rule** (2 h)
+- [x] **N1 · Zotero library and verification rule** (2 h)
 
   Set up where all references live. The course checks that references are real and say what you claim.
 
@@ -659,7 +659,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: NUR · Wait for: S0 · Waiting on you: D10, E10, F11, M11, N2, N3, N4 · Milestone: baseline</sub>
 
-- [ ] **N2 · Literature: auditory processing, air vs bone conduction** (3 h)
+- [x] **N2 · Literature: auditory processing, air vs bone conduction** (3 h)
 
   Learn and summarise how the brain hears, and how bone conduction differs from normal (air) hearing.
 
@@ -670,7 +670,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: NUR · Wait for: N1 · Waiting on you: N5, N7 · Milestone: baseline</sub>
 
-- [ ] **N3 · Literature: EEG of music and native vs foreign language** (3 h)
+- [x] **N3 · Literature: EEG of music and native vs foreign language** (3 h)
 
   Same, for music and language: what changes in EEG when people listen to music, or to their own vs a foreign language.
 
@@ -681,7 +681,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: NUR · Wait for: N1 · Waiting on you: N5, N7 · Milestone: baseline</sub>
 
-- [ ] **N4 · Literature: low-density EEG and prior work on this dataset** (2 h)
+- [x] **N4 · Literature: low-density EEG and prior work on this dataset** (2 h)
 
   Find out what a 4-electrode system can show, and what others did with this same dataset.
 
@@ -692,7 +692,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: NUR · Wait for: N1 · Waiting on you: N7 · Milestone: full pipeline</sub>
 
-- [ ] **N5 · Expectations table, written before results** (2 h) ⛔
+- [x] **N5 · Expectations table, written before results** (2 h) ⛔
 
   Write down what you **expect** to see before anyone looks at which features matter. This keeps the interpretation honest.
 
@@ -703,7 +703,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: NUR · Wait for: N2, N3, F1 · Waiting on you: F9, M7, N8 · Milestone: full pipeline</sub>
 
-- [ ] **N6 · Participants, protocol and confounds** (3 h)
+- [x] **N6 · Participants, protocol and confounds** (3 h)
 
   Describe the 20 participants and what could mislead the results. Excel is enough.
 
@@ -714,7 +714,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: NUR · Wait for: S0 · Waiting on you: N9, N10 · Milestone: full pipeline</sub>
 
-- [ ] **N7 · Report section: introduction** (3 h) ⛔
+- [x] **N7 · Report section: introduction** (3 h) ⛔
 
   Write the introduction: why this question matters and what is already known.
 
