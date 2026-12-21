@@ -1,0 +1,61 @@
+comparison,rhythm,band_hz,electrode,feature_name,expected,rationale
+Native vs. Non-native,delta,1-4,T7,abspower__T7__delta,Unknown,"Prior song studies note low-frequency differences, but direction at T7 is not unambiguous a priori."
+Native vs. Non-native,delta,1-4,F8,abspower__F8__delta,Unknown,No clear prior directional expectation for right-frontal delta power between native and non-native songs.
+Native vs. Non-native,delta,1-4,Cz,abspower__Cz__delta,Unknown,Uncertain a priori expectation for central delta power between native and non-native songs.
+Native vs. Non-native,delta,1-4,P4,abspower__P4__delta,Unknown,No clear prior directional prediction for right-parietal delta power between native and non-native songs.
+Native vs. Non-native,theta,4-8,T7,abspower__T7__theta,Unknown,"Left temporal lobe relates to language processing, but direction of theta difference is uncertain a priori."
+Native vs. Non-native,theta,4-8,F8,abspower__F8__theta,Unknown,Uncertain whether affective/attentional theta at F8 is higher or lower for native vs. non-native songs.
+Native vs. Non-native,theta,4-8,Cz,abspower__Cz__theta,Unknown,No clear prior directional expectation for central theta power between native and non-native songs.
+Native vs. Non-native,theta,4-8,P4,abspower__P4__theta,Unknown,Uncertain a priori expectation for right-parietal theta power between native and non-native songs.
+Native vs. Non-native,alpha,8-13,T7,relpower__T7__alpha,Unknown,No clear prior directional expectation for relative alpha at T7 between native and non-native songs.
+Native vs. Non-native,alpha,8-13,F8,relpower__F8__alpha,Unknown,Uncertain a priori expectation for right-frontal relative alpha between native and non-native songs.
+Native vs. Non-native,alpha,8-13,Cz,relpower__Cz__alpha,Unknown,No clear prior directional prediction for central relative alpha between native and non-native songs.
+Native vs. Non-native,alpha,8-13,P4,relpower__P4__alpha,Unknown,Uncertain a priori expectation for right-parietal relative alpha between native and non-native songs.
+Native vs. Non-native,beta,13-30,T7,abspower__T7__beta,Unknown,No clear prior directional expectation for left-temporal beta power between native and non-native songs.
+Native vs. Non-native,beta,13-30,F8,abspower__F8__beta,Unknown,Uncertain a priori expectation for right-frontal beta power between native and non-native songs.
+Native vs. Non-native,beta,13-30,Cz,abspower__Cz__beta,Unknown,No clear prior directional prediction for central beta power between native and non-native songs.
+Native vs. Non-native,beta,13-30,P4,abspower__P4__beta,Unknown,Uncertain a priori expectation for right-parietal beta power between native and non-native songs.
+Native vs. Non-native,gamma,30-45,T7,abspower__T7__gamma,Unknown,"Prior song studies report gamma sensitivity to language familiarity, but direction at T7 is uncertain a priori."
+Native vs. Non-native,gamma,30-45,F8,abspower__F8__gamma,Unknown,Uncertain a priori expectation for right-frontal gamma power between native and non-native songs.
+Native vs. Non-native,gamma,30-45,Cz,abspower__Cz__gamma,Unknown,No clear prior directional prediction for central gamma power between native and non-native songs.
+Native vs. Non-native,gamma,30-45,P4,abspower__P4__gamma,Unknown,Uncertain a priori direction for right-parietal gamma power between native and non-native songs.
+In-ear vs. Bone,delta,1-4,T7,abspower__T7__delta,Unknown,No clear prior directional expectation at T7 for delta power between in-ear and bone.
+In-ear vs. Bone,delta,1-4,F8,abspower__F8__delta,Unknown,No clear prior directional expectation at F8 for delta power across conduction modes.
+In-ear vs. Bone,delta,1-4,Cz,abspower__Cz__delta,Unknown,Unclear a priori direction at vertex Cz for delta band power between air and bone delivery.
+In-ear vs. Bone,delta,1-4,P4,abspower__P4__delta,Unknown,No clear prior expectation at P4 for delta power differences between in-ear and bone stimulation.
+In-ear vs. Bone,theta,4-8,T7,abspower__T7__theta,Unknown,Uncertain a priori direction for left-temporal theta power across conduction pathways.
+In-ear vs. Bone,theta,4-8,F8,abspower__F8__theta,Unknown,No clear prior expectation for right-frontal theta power between in-ear and bone conduction.
+In-ear vs. Bone,theta,4-8,Cz,abspower__Cz__theta,Unknown,Uncertain direction for central theta power across conduction modes.
+In-ear vs. Bone,theta,4-8,P4,abspower__P4__theta,Unknown,No clear prior expectation for right-parietal theta power between in-ear and bone stimulation.
+In-ear vs. Bone,alpha,8-13,T7,relpower__T7__alpha,Unknown,Unclear a priori direction for relative alpha power at T7 between in-ear and bone delivery.
+In-ear vs. Bone,alpha,8-13,F8,relpower__F8__alpha,Unknown,Uncertain a priori direction for relative alpha power at F8 across conduction modes.
+In-ear vs. Bone,alpha,8-13,Cz,relpower__Cz__alpha,Unknown,No clear prior directional prediction for central relative alpha power between conduction methods.
+In-ear vs. Bone,alpha,8-13,P4,relpower__P4__alpha,Unknown,Uncertain a priori direction for right-parietal relative alpha power across conduction modes.
+In-ear vs. Bone,beta,13-30,T7,abspower__T7__beta,Higher,In-ear delivery preserves higher-frequency acoustic detail better than low-pass skull transmission.
+In-ear vs. Bone,beta,13-30,F8,abspower__F8__beta,Unknown,No clear prior directional expectation for right-frontal beta power between conduction methods.
+In-ear vs. Bone,beta,13-30,Cz,abspower__Cz__beta,Higher,Greater preservation of higher-frequency spectral energy under air/in-ear stimulation versus bone conduction.
+In-ear vs. Bone,beta,13-30,P4,abspower__P4__beta,Unknown,Unclear prior expectation for right-parietal beta power between in-ear and bone conduction.
+In-ear vs. Bone,gamma,30-45,T7,abspower__T7__gamma,Higher,Cranial bone attenuates high frequencies more strongly than air/in-ear stimulation.
+In-ear vs. Bone,gamma,30-45,F8,abspower__F8__gamma,Unknown,Uncertain a priori expectation for right-frontal gamma power across conduction modes.
+In-ear vs. Bone,gamma,30-45,Cz,abspower__Cz__gamma,Unknown,No clear prior directional prediction for vertex gamma power between conduction conditions.
+In-ear vs. Bone,gamma,30-45,P4,abspower__P4__gamma,Unknown,Uncertain a priori direction for right-parietal gamma power across conduction modes.
+Neutral vs. Vocal,delta,1-4,T7,abspower__T7__delta,Unknown,No clear prior expectation for left-temporal delta power between neutral and vocal music.
+Neutral vs. Vocal,delta,1-4,F8,abspower__F8__delta,Unknown,Uncertain a priori direction for right-frontal delta power between neutral and vocal tracks.
+Neutral vs. Vocal,delta,1-4,Cz,abspower__Cz__delta,Unknown,No clear prior expectation for central delta power across neutral versus vocal music.
+Neutral vs. Vocal,delta,1-4,P4,abspower__P4__delta,Unknown,Uncertain a priori direction for right-parietal delta power between neutral and vocal music.
+Neutral vs. Vocal,theta,4-8,T7,abspower__T7__theta,Unknown,Uncertain whether left-temporal theta is higher or lower for neutral versus vocal music.
+Neutral vs. Vocal,theta,4-8,F8,abspower__F8__theta,Lower,Calmer/neutral listening typically involves lower affective/attentional engagement than engaging vocal music.
+Neutral vs. Vocal,theta,4-8,Cz,abspower__Cz__theta,Unknown,No clear prior directional prediction for central theta power between neutral and vocal music.
+Neutral vs. Vocal,theta,4-8,P4,abspower__P4__theta,Unknown,Uncertain a priori expectation for right-parietal theta power across neutral and vocal music.
+Neutral vs. Vocal,alpha,8-13,T7,relpower__T7__alpha,Unknown,Unclear whether temporal relative alpha differs consistently in a fixed direction across music types.
+Neutral vs. Vocal,alpha,8-13,F8,relpower__F8__alpha,Higher,Relaxing/neutral music is frequently associated with higher alpha power and lower cognitive/lyrical load.
+Neutral vs. Vocal,alpha,8-13,Cz,relpower__Cz__alpha,Unknown,No clear prior expectation for central relative alpha between neutral and vocal music.
+Neutral vs. Vocal,alpha,8-13,P4,relpower__P4__alpha,Higher,Relaxed/neutral auditory states often show elevated alpha synchronization and reduced task/linguistic load.
+Neutral vs. Vocal,beta,13-30,T7,abspower__T7__beta,Unknown,Uncertain a priori expectation for left-temporal beta power between neutral and vocal music.
+Neutral vs. Vocal,beta,13-30,F8,abspower__F8__beta,Unknown,No clear prior directional expectation for right-frontal beta power across music types.
+Neutral vs. Vocal,beta,13-30,Cz,abspower__Cz__beta,Unknown,Uncertain a priori direction for central beta power between neutral and vocal music.
+Neutral vs. Vocal,beta,13-30,P4,abspower__P4__beta,Unknown,No clear prior expectation for right-parietal beta power between neutral and vocal tracks.
+Neutral vs. Vocal,gamma,30-45,T7,abspower__T7__gamma,Unknown,Uncertain a priori direction for left-temporal gamma power across neutral and vocal music.
+Neutral vs. Vocal,gamma,30-45,F8,abspower__F8__gamma,Unknown,No clear prior expectation for right-frontal gamma power between neutral and vocal music.
+Neutral vs. Vocal,gamma,30-45,Cz,abspower__Cz__gamma,Unknown,Uncertain a priori expectation for central gamma power between neutral and vocal music.
+Neutral vs. Vocal,gamma,30-45,P4,abspower__P4__gamma,Unknown,No clear prior directional prediction for right-parietal gamma power across music types.
