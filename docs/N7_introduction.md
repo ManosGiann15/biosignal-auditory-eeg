@@ -1,0 +1,15 @@
+# N7 · Introduction
+
+Hearing relies on peripheral mechanical transduction across the outer , middle and inner ear before neural signals ascend through subcortical auditory pathways to the cerebral cortex . In the peripheral ear , acoustic waves are shaped and conducted to the cochlea , where inner hair cells transduce basilar membrane motion into afferent auditory nerve activity while outer hair cells provide active , with specific frequency amplification . From the vestibulocochlear nerve , signals pass through brainstem cochlear nuclei and the superior olivary complex , ascend via the lateral lemniscus and inferior colliculus to the medial genicate body of the thalamus , and project to primary and secondary auditory cortices in the temporal lobe .
+
+Electroencephalography EEG , provides a non-invasive measure of cortical oscillatory dynamics and distributed network activity during auditory and musical processing . Across music listening studies , oscillatory activity in canonical bands , including theta (4–8 Hz) , alpha (8–13 Hz) , beta (13–30 Hz) and gamma (\>30 Hz) , varies with emotional engagement , attentional state , relaxation and rhythmic or harmonic processing . When stimuli include lyrics or speech , listening engages overlapping yet distinct frontotemporal and language related networks compared with non linguistic or instrumental music and native versus non native linguistic familiarity introduces differences in comprehension and acoustic phonetic processing .
+
+At the same time , the delivery pathway of sound alters the physical signal reaching the cochlea . More specifically , air conducted ( in ear ) stimulation and bone conducted stimulation are different in peripheral transmission and high frequency attenuation because the skull and soft tissues act as a mechanical low-pass filter with distinct resonance and interaural transmission properties . When recorded with a compact , low density 4 channel EEG montage ( T7,F8,Cz,P4) sampled at 200Hz , signals capture wide cortical rhythms and coarse inter-channel relationships rather that high density source localization or rapid subcortical potentials and prior work on this 20 subject PhysioNet auditory EEg dataset has largely emphasized biometric person identification rather than cross subject stimulus classification under strict subject level validation .
+
+Keeping in mind this background and the auditory EEG dataset from PhysioNet of 20 participants , 4 channels , sampled at 200Hz , this study addresses three questions :
+
+- Conduction mode classification : Can EEG feature distinguish in-ear from bone-conduction auditory stimulation ?
+
+- Music type classification under in-ear stimulation : How well do EEG features discriminate native-language songs , non-native-language songs and neutral music during in-ear stimulation ?
+
+- Music type classification under bone conduction stimulation : How well do EEG features discriminate native language songs , non-native-language songs and neutral music during bone-conduction stimulation , and how does the conduction pathway affect music category discriminability ?
