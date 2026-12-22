@@ -576,7 +576,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: MAT · Wait for: M4, D6, D7, E5 · Waiting on you: D11, M10 · Milestone: results</sub>
 
-- [ ] **M7 · Feature importance** (3 h) ⛔
+- [x] **M7 · Feature importance** (3 h) ⛔
 
   Which features does the classifier actually rely on?
 
