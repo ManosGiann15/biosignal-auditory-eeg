@@ -4,6 +4,7 @@ An ablation changes one setting at a time and compares the scores with the defau
 The list of ablations is in configs/ablations.yaml (docs/analysis_plan.md, Section 5).
 
     py -m src.ablation
+    py -m src.ablation --resume    (continue after stopping: finished runs are kept)
 
 Window and EMD ablations change the features themselves, so every ablation gets the
 feature table built with its own settings (F7, src/features/build.py). A table that was
@@ -17,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from src.evaluate.experiment import run_experiment
+from src.evaluate.experiment import REST_PROBLEMS, run_experiment
 from src.features.build import build_features, table_path
 
 METRICS = ["accuracy", "sensitivity", "specificity", "f1"]
@@ -63,21 +64,40 @@ def load_or_build(settings):
     return build_features(settings)
 
 
-def run_ablations(config, plan, load_table=load_or_build):
+def score_path(settings, problem, features, model, ablation):
+    """Per-subject score file that run_experiment writes for this run."""
+    norm = ("rest" if settings["features"]["rest_normalise"]
+            and problem not in REST_PROBLEMS else "none")
+    run = f"{problem}__{features}__{model}__{norm}__{ablation}"
+    return Path(settings["paths"]["results"]) / f"{run}.csv"
+
+
+def run_ablations(config, plan, load_table=load_or_build, resume=False):
     """Run every ablation x problem x model and return one comparison table.
 
     load_table(settings) returns the feature table for those settings, so that every
     window and EMD ablation is run on its own features.
+
+    resume=True keeps the runs whose score file already exists in the results folder
+    and only runs the missing ones, so a stopped run can be continued. Use it only if
+    nothing in the code, data or settings changed since those files were written.
     """
     rows = []
     for name, changes in plan["ablations"].items():
         settings = apply_changes(config, changes or {})
-        table = load_table(settings)
+        table = None  # loaded only if this ablation still has runs to do
         for problem in plan["problems"]:
             for model in plan["models"]:
-                print(f"Running {name}, problem {problem}, {model}")
-                _, scores = run_experiment(table, problem, plan["features"],
-                                           model, settings, tag=name)
+                done = score_path(settings, problem, plan["features"], model, name)
+                if resume and done.exists():
+                    print(f"Already done, skipping {name}, problem {problem}, {model}")
+                    scores = pd.read_csv(done)
+                else:
+                    if table is None:
+                        table = load_table(settings)
+                    print(f"Running {name}, problem {problem}, {model}")
+                    _, scores = run_experiment(table, problem, plan["features"],
+                                               model, settings, tag=name)
                 rows += summarise(scores, name, problem, model)
     return pd.DataFrame(rows)
 
@@ -88,6 +108,8 @@ def main():
     parser.add_argument("--plan", default="configs/ablations.yaml")
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--results", help="output folder, instead of the config one")
+    parser.add_argument("--resume", action="store_true",
+                        help="continue a stopped run: skip runs whose results already exist")
     args = parser.parse_args()
 
     config = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
@@ -106,7 +128,7 @@ def main():
     else:
         load_table = load_or_build
 
-    comparison = run_ablations(config, plan, load_table)
+    comparison = run_ablations(config, plan, load_table, resume=args.resume)
     comparison.to_csv(out_dir / "comparison.csv", index=False)
 
     print(comparison[["ablation", "problem", "model", "level", "accuracy_mean"]].round(3))

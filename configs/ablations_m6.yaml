@@ -1,0 +1,10 @@
+# M6 only: EMD and rest normalisation switches (default already run).
+# Run: py -m src.ablation --plan configs/ablations_m6.yaml --resume
+problems: [a, b, c]
+models: [logreg, lda, svm, rf, knn]
+features: all
+
+ablations:
+  emdon:  {preprocess: {emd: {enabled: true}}}
+  norest: {features: {rest_normalise: false}}
+  

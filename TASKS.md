@@ -565,7 +565,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: MAT · Wait for: M4, E5, F7 · Waiting on you: D11, M10 · Milestone: results</sub>
 
-- [ ] **M6 · Ablation: EMD and rest normalisation on/off** (2 h) ⛔
+- [x] **M6 · Ablation: EMD and rest normalisation on/off** (2 h) ⛔
 
   Do EMD and rest normalisation help?
 

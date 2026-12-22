@@ -80,3 +80,27 @@ def test_existing_table_is_loaded_not_rebuilt(tmp_path, monkeypatch):
 
     monkeypatch.setattr("src.ablation.build_features", must_not_build)
     pd.testing.assert_frame_equal(load_or_build(config), table)
+
+def test_resume_skips_finished_runs_and_gives_the_same_table(tmp_path):
+    plan = {
+        "problems": ["a", "b"],
+        "models": ["logreg"],
+        "features": "all",
+        "ablations": {"default": {}, "k2": {"models": {"logreg": {"k": [2]}}}},
+    }
+    config = fake_config(tmp_path)
+    first = run_ablations(config, plan, load_table=lambda settings: fake_table())
+
+    # pretend the run stopped before (b, k2): remove that run's score file
+    (tmp_path / "b__all__logreg__none__k2.csv").unlink()
+    loads = []
+
+    def load_table(settings):
+        loads.append(1)
+        return fake_table()
+
+    second = run_ablations(config, plan, load_table=load_table, resume=True)
+
+    assert loads == [1]  # only the ablation with a missing run loads its table
+    assert (tmp_path / "b__all__logreg__none__k2.csv").exists()  # missing run redone
+    pd.testing.assert_frame_equal(first, second)
