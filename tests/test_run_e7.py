@@ -1,12 +1,13 @@
 """Tests for the full permutation run (task E7), on small random data."""
 
 import copy
+import zipfile
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from scripts import run_e7
+from scripts import e7_overnight, run_e7
 from src.evaluate.cv import permutation_test
 from src.evaluate.experiment import run_experiment
 from src.models.pipeline import build
@@ -137,3 +138,59 @@ def test_holm_waits_until_the_whole_group_is_finished(tmp_path):
     assert np.allclose(window.loc[runs[:15], "p_holm"], holm(window.loc[runs[:15], "p_value"]))
     recording = table[table["level"] == "recording"]
     assert recording["p_holm"].isna().all() and (recording["correction"] == "uncorrected").all()
+
+
+# --- early stopping (option B) ---
+
+def saved(window):
+    """Score table with the real score 0.5 first, then the given shuffles."""
+    return pd.DataFrame({"window": [0.5, *window], "recording": [0.5, *window]})
+
+
+def test_stopping_point_follows_the_order_of_the_shuffles():
+    scores = saved([0.6, 0.4, 0.5, 0.4, 0.7, 0.9])  # as high: shuffles 1, 3 (a tie), 5, 6
+
+    assert run_e7.stopping_point(scores, 3) == 5
+    assert run_e7.stopping_point(scores, 5) is None
+    assert run_e7.stopping_point(scores, 0) is None  # turned off
+    assert run_e7.p_value(scores.iloc[:6], "window", stopped=True) == 3 / 5
+    assert run_e7.p_value(scores.iloc[:6], "recording", stopped=True) == 4 / 6
+
+
+@pytest.mark.parametrize("n_jobs", [1, 2])
+def test_early_stop_gives_the_same_shuffles_and_is_labelled(tmp_path, n_jobs):
+    table, full = setup(tmp_path / "full", n=20)
+    run_e7.run_all(table, full, ["b"], ["lda"], 20, 1, early_stop=0)
+    stop = run_e7.stopping_point(scores(full), 2)
+    assert stop is not None and stop < 20
+
+    table, early = setup(tmp_path / "early", n=20)
+    for _ in range(2):  # the second time there is nothing left to do
+        run_e7.run_all(table, early, ["b"], ["lda"], 20, n_jobs, early_stop=2)
+        pd.testing.assert_frame_equal(scores(early), scores(full).iloc[:1 + stop])
+
+    got = pd.read_csv(tmp_path / "early" / "e7_pvalues.csv").set_index("level")
+    assert got.loc["window", "p_value"] == 2 / stop
+    assert (got["n_permutations"] == stop).all() and got["stopped_early"].all()
+    assert "approximate" in got.loc["recording", "correction"]
+
+
+# --- the script for another computer ---
+
+def test_overnight_script_fills_missing_results_and_packs_them(tmp_path):
+    table, config = setup(tmp_path, n=3)
+    before = pd.read_csv(tmp_path / "summary.csv")
+    e7_overnight.run_missing_results(table, config, ["b", "drift"], ["lda"], 1)
+    run_e7.run_all(table, config, ["b", "drift"], ["lda"], 3, 1)
+
+    after = pd.read_csv(tmp_path / "summary.csv")
+    assert set(after["run"]) == {RUN, "drift__all__lda__none"}
+    kept = after[after["run"] == RUN].drop(columns=["p_value", "n_permutations"])
+    pd.testing.assert_frame_equal(
+        kept.reset_index(drop=True), before.drop(columns=["p_value", "n_permutations"]))
+
+    target = e7_overnight.pack(config, ["lda"])
+    assert target.name == "e7_results_lda.zip"
+    with zipfile.ZipFile(target) as archive:
+        names = archive.namelist()
+    assert {"computer.txt", "summary.csv", "e7_pvalues.csv", f"permutations/{RUN}.csv"} <= set(names)

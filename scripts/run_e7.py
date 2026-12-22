@@ -10,9 +10,13 @@ Run from the repo root:
 It can be stopped with Ctrl+C and started again with the same command: every finished
 shuffle is saved in results/permutations/<run>.csv and is not computed twice.
 
-p-values are written only for results that have all their shuffles (permutation.n in the
-config), to results/summary.csv and results/e7_pvalues.csv. A smaller --shuffles only
-saves scores and shows how long a shuffle takes.
+Early stopping (plan, Section 10): a result stops once 50 shuffles score at least as high
+as the real window-level score. Its p-value is then 50 / shuffles run, which is always 0.10
+or more, so this cannot hide a significant result. --early-stop 0 turns it off.
+
+p-values are written only for finished results (stopped early, or all permutation.n shuffles
+of the config), to results/summary.csv and results/e7_pvalues.csv. A smaller --shuffles
+only saves scores and shows how long a shuffle takes.
 """
 
 import argparse
@@ -39,6 +43,7 @@ PROBLEMS = ["a", "b", "c", "drift"]
 FEATURES = "all"
 LEVELS = ["window", "recording"]
 HOLM_GROUPS = [["a", "b", "c"], ["drift"]]  # corrected separately (plan, Sections 3 and 6)
+EARLY_STOP = 50  # shuffles at least as high as the real score; 0 = never stop early
 TIE_MARGIN = 1e-12  # as in permutation_test: a tie counts even if rounding differs
 
 
@@ -108,7 +113,19 @@ def check_real_score(run, real, config):
                              f"now, but {saved[level]:.6f} in summary.csv.")
 
 
-def run_shuffles(table, problem, model, config, n_shuffles, n_jobs):
+def stopping_point(scores, early_stop):
+    """Number of shuffles after which this result stops early, or None.
+
+    Looks at the shuffles in the order they were drawn, not the order they finished.
+    """
+    real, null = scores["window"].iloc[0], scores["window"].iloc[1:]
+    as_high = (null >= real - TIE_MARGIN).cumsum().to_numpy()
+    if not early_stop or len(as_high) == 0 or as_high[-1] < early_stop:
+        return None
+    return int(np.argmax(as_high >= early_stop)) + 1
+
+
+def run_shuffles(table, problem, model, config, n_shuffles, n_jobs, early_stop=EARLY_STOP):
     """Compute and save the shuffles of one result that are not saved yet."""
     run = run_name(problem, model, config)
     path = permutation_path(config, run)
@@ -128,6 +145,10 @@ def run_shuffles(table, problem, model, config, n_shuffles, n_jobs):
         rows = [{"shuffle": 0, **real, "fingerprint": code}]
         save_scores(rows, path)
     check_real_score(run, rows[0], config)
+
+    if stopping_point(pd.DataFrame(rows), early_stop):
+        print(f"{run}: already finished (stopped early)", flush=True)
+        return
 
     # Every shuffle is drawn here, always in the same order as in permutation_test, so it
     # does not matter how many jobs there are or how often the script was restarted.
@@ -150,20 +171,30 @@ def run_shuffles(table, problem, model, config, n_shuffles, n_jobs):
                 minutes = np.mean([row["seconds"] for row in rows[1:]]) / 60
                 left = minutes * (n_shuffles - done) / n_jobs / 60
                 print(f"  {done}/{n_shuffles}, {minutes:.1f} min per shuffle, "
-                      f"about {left:.1f} h left", flush=True)
+                      f"at most {left:.1f} h left", flush=True)
+            if stopping_point(pd.DataFrame(rows), early_stop):
+                print(f"  stopped early after {done} shuffles", flush=True)
+                scores.close()  # cancels the shuffles that are still running
+                break
 
 
 # ----------------------------------------------------------------------
 # p-values
 # ----------------------------------------------------------------------
 
-def p_value(scores, level):
-    """(1 + shuffles scoring at least as high as the real labels) / (1 + shuffles)."""
+def p_value(scores, level, stopped=False):
+    """(1 + shuffles scoring at least as high as the real labels) / (1 + shuffles).
+
+    At window level, a result that stopped early uses (shuffles as high) / (shuffles).
+    """
     real, null = scores[level].iloc[0], scores[level].iloc[1:]
-    return (1 + (null >= real - TIE_MARGIN).sum()) / (1 + len(null))
+    as_high = (null >= real - TIE_MARGIN).sum()
+    if stopped and level == "window":
+        return as_high / len(null)
+    return (1 + as_high) / (1 + len(null))
 
 
-def collect(config, chance):
+def collect(config, chance, early_stop=EARLY_STOP):
     """One row per finished result and level; Holm only for groups that are complete."""
     n = config["permutation"]["n"]
     rows = []
@@ -171,13 +202,19 @@ def collect(config, chance):
         for model in MODELS:
             run = run_name(problem, model, config)
             scores = pd.DataFrame(load_scores(permutation_path(config, run)))
-            if len(scores) < 1 + n:
+            if scores.empty:
                 continue
-            scores = scores.iloc[:1 + n]
+            stop = stopping_point(scores.iloc[:1 + n], early_stop)
+            if stop is None and len(scores) < 1 + n:
+                continue  # not finished
+            used = stop or n
+            scores = scores.iloc[:1 + used]
+            approximate = ", approximate (stopped early)" if stop else ""
             rows += [{"run": run, "problem": problem, "model": model, "level": level,
                       "accuracy": scores[level].iloc[0], "chance": chance[run],
-                      "p_value": p_value(scores, level), "p_holm": np.nan,
-                      "correction": "uncorrected", "n_permutations": n,
+                      "p_value": p_value(scores, level, bool(stop)), "p_holm": np.nan,
+                      "correction": "uncorrected" + approximate,
+                      "n_permutations": used, "stopped_early": bool(stop),
                       "runtime_core_hours": scores["seconds"].iloc[1:].sum() / 3600}
                      for level in LEVELS]
 
@@ -195,14 +232,14 @@ def collect(config, chance):
     return table
 
 
-def write_p_values(config, backup_name):
+def write_p_values(config, backup_name, early_stop=EARLY_STOP):
     """Write e7_pvalues.csv and fill p_value and n_permutations in summary.csv."""
     results = Path(config["paths"]["results"])
     path = results / "summary.csv"
     # read as text, so that every other cell is written back exactly as it was
     summary = pd.read_csv(path, dtype=str, keep_default_na=False)
     chance = summary.drop_duplicates("run").set_index("run")["chance"].astype(float)
-    table = collect(config, chance)
+    table = collect(config, chance, early_stop)
     if table.empty:
         return
 
@@ -221,7 +258,7 @@ def write_p_values(config, backup_name):
     table.to_csv(results / "e7_pvalues.csv", index=False)
 
 
-def run_all(table, config, problems, models, n_shuffles, n_jobs):
+def run_all(table, config, problems, models, n_shuffles, n_jobs, early_stop=EARLY_STOP):
     """Every model on every problem; p-values are updated after each finished result."""
     if not 1 <= n_shuffles <= config["permutation"]["n"]:
         raise SystemExit(f"--shuffles must be between 1 and {config['permutation']['n']}.")
@@ -236,8 +273,8 @@ def run_all(table, config, problems, models, n_shuffles, n_jobs):
 
     backup_name = f"summary_before_e7_{time.strftime('%Y%m%d_%H%M%S')}.csv"
     for problem, model in wanted:
-        run_shuffles(table, problem, model, config, n_shuffles, n_jobs)
-        write_p_values(config, backup_name)
+        run_shuffles(table, problem, model, config, n_shuffles, n_jobs, early_stop)
+        write_p_values(config, backup_name, early_stop)
 
 
 def main():
@@ -248,10 +285,12 @@ def main():
     parser.add_argument("--shuffles", type=int, default=config["permutation"]["n"])
     parser.add_argument("--jobs", type=int, default=max(1, os.cpu_count() - 2),
                         help="shuffles computed at the same time")
+    parser.add_argument("--early-stop", type=int, default=EARLY_STOP,
+                        help="stop after this many shuffles as high as the real score; 0 = off")
     args = parser.parse_args()
 
     run_all(pd.read_parquet(table_path(config)), config, args.problems, args.models,
-            args.shuffles, args.jobs)
+            args.shuffles, args.jobs, args.early_stop)
 
 
 if __name__ == "__main__":
