@@ -480,7 +480,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: F9, M1 · Waiting on you: F11, M10 · Milestone: results</sub>
 
-- [ ] **F11 · Report section: features** (2 h) ⛔
+- [x] **F11 · Report section: features** (2 h) ⛔
 
   Explain the features.
 
