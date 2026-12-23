@@ -469,7 +469,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: F7, D6, M2, N5 · Waiting on you: D11, F10, N8 · Milestone: results</sub>
 
-- [ ] **F10 · Figures: band power and connectivity** (3 h) ⛔
+- [x] **F10 · Figures: band power and connectivity** (3 h) ⛔
 
   Pictures of the features.
 
