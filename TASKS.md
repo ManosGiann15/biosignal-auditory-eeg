@@ -553,7 +553,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: MAT · Wait for: E3, D4 · Waiting on you: M5, M6 · Milestone: full pipeline</sub>
 
-- [ ] **M5 · Ablation: window length and overlap** (3 h) ⛔
+- [x] **M5 · Ablation: window length and overlap** (3 h) ⛔
 
   Does the window length or overlap change the results?
 
