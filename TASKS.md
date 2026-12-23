@@ -457,7 +457,7 @@ All recordings and planned runs are listed in `docs/INTERFACES.md`, under "The e
 
   <sub>Owner: BME · Wait for: F7 · Waiting on you: F11 · Milestone: results</sub>
 
-- [ ] **F9 · Per-feature statistics across subjects** (3 h) ⛔
+- [x] **F9 · Per-feature statistics across subjects** (3 h) ⛔
 
   Without any classifier, check which features differ between conditions.
 
