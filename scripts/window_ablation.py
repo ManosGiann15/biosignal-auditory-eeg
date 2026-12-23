@@ -75,7 +75,7 @@ def window_figure(comparison, settings, level="recording"):
     overlaps = sorted(rows["overlap"].unique())
     shift = {model: 0.12 * (i - (len(models) - 1) / 2) for i, model in enumerate(models)}
 
-    fig, axes = plt.subplots(1, len(problems), figsize=(FULL_WIDTH, 2.8),
+    fig, axes = plt.subplots(1, len(problems), figsize=(FULL_WIDTH, 3.2),
                              sharey=True, squeeze=False)
     for ax, problem in zip(axes[0], problems):
         for (model, overlap), line in rows[rows["problem"] == problem].groupby(["model", "overlap"]):
@@ -96,7 +96,7 @@ def window_figure(comparison, settings, level="recording"):
     handles += [Line2D([], [], color="black", linestyle=OVERLAP_LINESTYLES.get(o, ":"),
                        label=f"{o:.0%} overlap") for o in overlaps]
     handles += [Line2D([], [], color="0.3", linestyle=":", label="Chance")]
-    fig.legend(handles=handles, loc="outside lower center", ncols=len(handles))
+    fig.legend(handles=handles, loc="outside lower center", ncols=4)
     return fig
 
 
