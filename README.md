@@ -7213,3 +7213,166 @@ D12 is complete.
 
 No scientific algorithms, configuration settings or
 production interfaces were modified.
+
+## D11 — Google Colab reproducibility
+
+### Purpose
+
+The reproduction notebook provides a self-contained
+execution of the D8 fixed-baseline auditory EEG pipeline
+in a fresh Google Colab environment.
+
+[Open the reproduction notebook](notebooks/reproduce_d11.ipynb)
+
+The notebook retrieves the public repository, installs
+the required dependencies, downloads the original dataset,
+extracts EEG features, evaluates the classifiers and
+displays the resulting tables.
+
+### Running the notebook
+
+1. Download `notebooks/reproduce_d11.ipynb`.
+2. Open [Google Colab](https://colab.research.google.com/).
+3. Select **File → Upload notebook**.
+4. Upload the downloaded notebook.
+5. Select a fresh Python 3 CPU runtime.
+6. Select **Runtime → Run all**.
+7. Allow execution to complete and save the generated ZIP.
+
+No GitHub credentials, manual dataset uploads, GPU or
+local Python installation are required.
+
+The notebook checks out the following validated D8 revision.
+
+`ab11c0ab70f2422c1b43bdbd2c2231b3d2fd9d43`
+
+This preserves the scientific implementation used during
+the recorded validation.
+
+### Scientific configuration
+
+| Setting | Value |
+|---|---|
+| Classification problems | A, B and C |
+| Classifiers | Logistic regression, LDA, SVM-RBF, random forest and KNN |
+| Numerical EEG features | 170 |
+| Window length | 4 seconds |
+| Window overlap | 50% |
+| Resting-state normalisation | Enabled |
+| EMD | Disabled |
+| Evaluation | Leave-one-subject-out cross-validation |
+| Hyperparameter optimisation | Disabled |
+| Random seed | 42 |
+| Evaluation levels | Window and recording |
+
+The classifier settings are defined in the `baseline`
+section of `configs/default.yaml`.
+
+Each held-out participant is evaluated using a pipeline
+fitted on the remaining training participants.
+
+### Measured execution time
+
+A fresh Google Colab execution was recorded on
+25 December 2026.
+
+| Execution stage | Measured duration |
+|---|---:|
+| Repository checkout | 1.32 s |
+| Dependency installation and verification | 52.67 s |
+| Dataset acquisition, feature extraction and evaluation | 2,382.68 s |
+| Total through numerical comparison | 2,437.25 s |
+
+The total measured execution time was approximately
+**40 minutes and 37 seconds**.
+
+The validation environment used Python 3.13.18,
+x86_64 architecture and two logical CPUs.
+
+Archive creation and browser download are excluded from
+the measured runtime. Execution time may vary with
+network conditions and available computing resources.
+
+### Generated results
+
+| Output | Count |
+|---|---:|
+| Loaded recordings | 240 |
+| Extracted windows before exclusions | 14,134 |
+| Numerical feature columns | 170 |
+| Classification experiments | 15 |
+| Prediction CSV files | 15 |
+| Participant metric CSV files | 15 |
+| Consolidated summary CSV files | 1 |
+| Summary rows | 30 |
+
+The notebook displays participant-averaged accuracy,
+sensitivity, specificity and F1 scores, together with
+sample standard deviations.
+
+Results are presented separately for window-level and
+recording-level evaluation.
+
+### Downloading the validation archive
+
+The notebook creates `D11_Colab_Validation.zip` and
+requests an automatic browser download.
+
+The archive contains 36 files, including classification
+outputs, the extracted Parquet feature table, scientific
+configuration, installed dependency versions, execution
+metadata and numerical comparison results.
+
+If automatic downloading is blocked, retrieve the archive
+from the Colab Files panel before disconnecting the runtime.
+
+The archive contains participant-level predictions and
+derived EEG features. Keep these files within the
+authorised project team.
+
+### Cross-platform reproducibility
+
+The Colab execution was compared with the independently
+validated macOS D8 reference execution.
+
+Across the 30 reported mean accuracy values, 22 agreed
+within the rounding tolerance of the reference tables.
+
+| Classifier | Matching mean accuracies |
+|---|---:|
+| Logistic regression | 3/6 |
+| LDA | 6/6 |
+| SVM-RBF | 6/6 |
+| Random forest | 1/6 |
+| KNN | 6/6 |
+| Total | 22/30 |
+
+The largest observed absolute difference was approximately
+1.667 percentage points.
+
+The comparison uses reference percentages rounded to three
+decimal places and a tolerance of 0.000500001 percentage
+points.
+
+Controlled experiments verified consistent feature ordering,
+prediction ordering and ground-truth labels.
+
+Re-evaluating the Colab feature table on macOS and matching
+the scikit-learn version did not eliminate all differences.
+
+The precise cause of the remaining cross-platform numerical
+differences has not been established. The notebook retains
+and reports these discrepancies for scientific review.
+
+### Scope and remaining work
+
+D11 Phase 1 covers the fixed-baseline classification
+pipeline implemented in D8.
+
+Hyperparameter optimisation, permutation testing,
+per-feature statistics, ablation studies, feature importance
+and time-order controls remain separate analysis workflows.
+
+Full reproduction of every final report table remains
+pending. The recorded runtime applies to the fixed-baseline
+workflow only.

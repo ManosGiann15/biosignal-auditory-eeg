@@ -2510,6 +2510,108 @@ No production interfaces or scientific settings changed.
 
 D12 acceptance requirements are satisfied.
 
+### D11 Phase 1 — Colab reproducibility
+
+The reproduction notebook is located at
+`notebooks/reproduce_d11.ipynb`.
+
+#### Source and execution environment
+
+The notebook performs an anonymous clone of the public
+GitHub repository and verifies the complete D8 commit ID.
+
+`ab11c0ab70f2422c1b43bdbd2c2231b3d2fd9d43`
+
+The execution environment is created inside a temporary
+Colab session directory.
+
+The notebook creates an isolated Python environment using
+`venv --without-pip` and installs dependencies using the
+host interpreter's `pip --python` interface.
+
+Scientific subprocesses use the non-interactive Matplotlib
+`Agg` backend. Dependency compatibility, scientific
+imports and figure rendering are checked before execution.
+
+#### Pipeline interface
+
+The notebook invokes the standard D8 entry point using
+an isolated results directory.
+
+    python -u run.py --results <isolated_results_directory>
+
+The pipeline retains the fixed classifier parameters,
+recording exclusions, feature definitions and subject-wise
+evaluation procedure defined by the validated D8 revision.
+
+The E5 and E7 optimisation workflows remain separate.
+
+#### Validation requirements
+
+The notebook checks the following expected properties.
+
+- 15 unique fixed-baseline experiments.
+- 31 classification CSV files.
+- 30 consolidated summary rows.
+- 7,020 prediction rows per classifier for problem A.
+- 3,539 prediction rows per classifier for problem B.
+- 3,363 prediction rows per classifier for problem C.
+- 20 eligible participants for problems A and B.
+- 19 eligible participants for problem C.
+- Exclusion of the duplicate recording s06_ex10_s00.
+- Unique prediction identifiers.
+- Finite and normalised class probabilities.
+- Agreement between participant metric aggregates and
+  consolidated summary statistics.
+
+The comparison against the macOS D8 reference contains
+30 mean accuracy values expressed as percentages rounded
+to three decimal places.
+
+The comparison tolerance is 0.000500001 percentage points.
+
+#### Export interface
+
+The notebook generates `/content/D11_Colab_Validation.zip`.
+
+| Archive location | Contents |
+|---|---|
+| `baseline/predictions/` | 15 prediction CSV files |
+| `baseline/` | 15 participant metric CSV files |
+| `baseline/summary.csv` | Consolidated classification results |
+| `features/features_w4_o50_emdoff.parquet` | Extracted EEG feature table |
+| `default.yaml` | Scientific configuration |
+| `environment.txt` | Resolved dependency versions |
+| `comparison.csv` | Reference and observed accuracies |
+| `run.json` | Execution metadata and runtime |
+
+The archive contains 36 files. ZIP integrity and the
+presence of required files are verified before download.
+
+#### Recorded validation
+
+The fresh Colab validation on 25 December 2026 used
+Python 3.13.18 and two logical x86_64 CPUs.
+
+The measured execution time through numerical comparison
+was 2,437.25 seconds.
+
+Twenty-two of the 30 mean accuracies matched the rounded
+macOS reference. The maximum absolute difference was
+approximately 1.667 percentage points.
+
+Controlled macOS experiments using Colab features and
+scikit-learn 1.10.0 preserved the predicted labels from
+the corresponding scikit-learn 1.9.1 controlled execution.
+
+The remaining cross-platform differences are documented
+and their precise cause remains unresolved.
+
+No existing scientific algorithms, production interfaces
+or shared dependency requirements were modified.
+
+D11 remains open pending final report-wide reproduction.
+
 ## Change log
 
 | What changed | Who | Team told? |
@@ -2527,3 +2629,4 @@ D12 acceptance requirements are satisfied.
 | 2026-12-20 — D10: Prepared the scientific data and preprocessing report, including final D9 figures, methodology, unusual recording durations, configuration parameters and scientific limitations. Delivered editable Word and PDF versions to Zoe. Shared-draft acceptance confirmed by Zoe. D10 completed. | Giannis (CS-1) | Zoe notified |
 | 2026-12-20 — D12: Prepared three-slide and ten-slide data and preprocessing presentations using the final D9 figures and D10 methodology. Delivered to Zoe, confirmed integration into the shared PowerPoint and completed the timed rehearsal. D12 completed. | Giannis (CS-1) | Zoe notified |
 | 2026-12-25 — D8 revision: Introduced five fixed classifier baselines with subject-wise evaluation and isolated outputs. Preserved E5 and E7 optimisation grids. Extended download recovery to interrupted transfers. Completed 15 real-data experiments and verified exact agreement across 3,068,920 cells. All 408 regression tests passed. | Giannis (CS-1) | Not yet |
+| 2026-12-25 — D11 Phase 1: Added the Google Colab reproduction notebook for five fixed classifier baselines. Validated 15 experiments, 31 classification CSV files and 30 summary rows in 2,437.25 seconds. Documented cross-platform numerical differences and the 36-file validation archive. Full report reproduction remains pending. | Giannis (CS-1) | Not yet |
