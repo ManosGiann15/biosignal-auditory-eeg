@@ -3,7 +3,8 @@
 
 from pathlib import Path
 from urllib.request import urlopen
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+from http.client import IncompleteRead
 from time import sleep, time_ns
 import hashlib
 import shutil
@@ -64,8 +65,8 @@ def verify_checksum(path, expected_hash):
 # 4. Download a file
 # ==================================================
 
-def _open_download(url):
-    """Retry transient HTTP failures with bounded backoff."""
+def _download_to(url, temporary):
+    """Retry transient connection and transfer failures with bounded backoff."""
 
     retryable = {429, 500, 502, 503, 504}
 
@@ -79,21 +80,28 @@ def _open_download(url):
             )
 
         try:
-            return urlopen(request_url, timeout=60)
+            with urlopen(request_url, timeout=60) as response:
+                expected = getattr(response, "length", None)
+                with temporary.open("wb") as file:
+                    shutil.copyfileobj(response, file)
+                    if isinstance(expected, int) and file.tell() < expected:
+                        raise ConnectionError("Truncated response")
+            return
 
-        except HTTPError as error:
-            if error.code not in retryable or attempt == 2:
+        except (URLError, ConnectionError, TimeoutError, IncompleteRead) as error:
+            if attempt == 2:
+                raise
+            if isinstance(error, HTTPError):
+                if error.code not in retryable:
+                    raise
+                error.close()
+            elif isinstance(error, URLError) and not isinstance(
+                error.reason, (ConnectionError, TimeoutError, IncompleteRead)
+            ):
                 raise
 
-            error.close()
-
             delay = 2 ** (attempt + 1)
-
-            print(
-                f"HTTP {error.code}: retrying in {delay}s "
-                f"({attempt + 2}/3)"
-            )
-
+            print(f"{error}: retrying in {delay}s ({attempt + 2}/3)")
             sleep(delay)
 
 
@@ -118,9 +126,7 @@ def download_file(relative_path, destination,
 
     try:
 
-        with _open_download(url) as response:
-            with open(temporary, "wb") as file:
-                shutil.copyfileobj(response, file)
+        _download_to(url, temporary)
 
         if expected_hash is not None:
 

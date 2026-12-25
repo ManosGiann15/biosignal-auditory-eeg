@@ -64,6 +64,37 @@ models:
 permutation:
   n: 500
 
+# D8 — Fixed baseline classifier parameters
+# Used by the standard pipeline without hyperparameter optimisation.
+# The existing model grids remain available for E5 and E7.
+
+baseline:
+  logreg:
+    select__k: all
+    clf__C: 1.0
+    clf__max_iter: 1000
+
+  lda:
+    select__k: all
+    clf__solver: lsqr
+    clf__shrinkage: auto
+
+  svm:
+    select__k: all
+    clf__estimator__C: 1.0
+    clf__estimator__gamma: scale
+
+  rf:
+    select__k: all
+    clf__n_estimators: 200
+    clf__max_depth: null
+    clf__min_samples_leaf: 1
+
+  knn:
+    select__k: all
+    clf__n_neighbors: 5
+    clf__weights: uniform
+
 # D8 — Main pipeline execution
 run:
   problems: [a, b, c]

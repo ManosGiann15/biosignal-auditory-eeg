@@ -6727,117 +6727,257 @@ subsequent M6 experimental evaluation.
 
 ## D8 — Unified analysis pipeline
 
-D8 connects the existing dataset acquisition, preprocessing,
-windowing, feature extraction, resting-state normalisation,
-classification and results-export implementations through
-the root-level run.py entry point.
+The root-level `run.py` executes the auditory EEG analysis
+from dataset acquisition through preprocessing, feature
+extraction, fixed-parameter classification and CSV export.
+
+The standard pipeline evaluates five classifiers using
+predefined hyperparameters and leave-one-subject-out
+cross-validation.
+
+Hyperparameter optimisation remains available through the
+separate E5 and E7 workflows.
 
 ### Execution
 
-From the repository root, with the requirements installed:
+From the repository root, with the Python environment activated,
+install the dependencies and execute the pipeline.
 
+    python -m pip install -r requirements.txt
     python run.py
 
-The default configuration is configs/default.yaml.
-The main execution includes problems (a), (b) and (c),
-all five classifiers, and both resting-state
-normalisation conditions (30 experiments).
+The default configuration is `configs/default.yaml`.
 
-For an existing local dataset:
+To use an existing prepared dataset:
 
     python run.py --skip-download
 
-For an independent results directory:
+To select an independent output directory:
 
     python run.py --results results/another_run
 
-Alternative configurations can be supplied using --config.
+To supply an alternative configuration:
 
-The runner regenerates the feature table rather than
-automatically trusting potentially outdated cached features.
-It refuses to execute when the selected results directory
-already contains a classification summary.
+    python run.py --config configs/default.yaml
+
+An explicitly supplied results directory is used directly.
+The default command writes classification outputs to
+`results/baseline/`.
+
+The runner refuses to start when the selected results directory
+already contains `summary.csv`. Use a new output directory
+for subsequent executions.
+
+The feature table is regenerated during execution to avoid
+reusing potentially outdated features.
 
 ### Processing sequence
 
-1. Download, verify and convert the required dataset.
-2. Apply D3 preprocessing, optional D7 EMD and D4 windowing.
-3. Generate and validate all 170 numerical features using F7.
-4. Apply recording exclusions and D6 normalisation through
-   the existing evaluation implementation.
-5. Execute subject-wise classification.
-6. Export predictions, per-subject metrics and summary CSVs.
+1. Download the required PhysioNet dataset files.
+2. Verify SHA-256 checksums and convert EEG recordings to Parquet.
+3. Apply D3 preprocessing and optional D7 EMD.
+4. Apply the configured duration cap and D4 windowing.
+5. Extract and validate the 170 numerical features through F7.
+6. Apply recording exclusions and configured D6 normalisation.
+7. Evaluate fixed classifier baselines using subject-wise folds.
+8. Export predictions, participant metrics and summary tables.
 
-EMD remains disabled by default.
-Rest normalisation is evaluated both with and without
-the transformation.
+### Default scientific configuration
 
-The duplicate recording s06_ex10_s00 is excluded during
-classification, not during dataset-wide feature generation.
+| Parameter | Default |
+|---|---|
+| Sampling frequency | 200 Hz |
+| Maximum recording duration | 120 s |
+| Notch frequency | 50 Hz |
+| Notch quality factor | 30 |
+| Bandpass | 1–45 Hz |
+| Butterworth prototype order | 4 |
+| Window duration | 4 s |
+| Window overlap | 50% |
+| Numerical features | 170 |
+| Rest normalisation | Enabled |
+| EMD | Disabled |
+| Classification problems | a, b, c |
+| Classifiers | 5 |
+| Classification experiments | 15 |
+| Random seed | 42 |
+
+The duplicate recording `s06_ex10_s00` remains in the
+complete feature table and is excluded during evaluation.
+
+### Fixed classifier baselines
+
+The `baseline` section of `configs/default.yaml` defines
+the fixed parameters used by the standard pipeline.
+
+| Classifier | Fixed settings |
+|---|---|
+| Logistic regression | C=1.0, max_iter=1000 |
+| LDA | solver=lsqr, shrinkage=auto |
+| SVM-RBF | C=1.0, gamma=scale |
+| Random forest | 200 trees, unlimited depth, min_samples_leaf=1 |
+| KNN | 5 neighbours, uniform weights |
+
+All classifiers retain all selected input features
+through `select__k: all`.
+
+The default execution evaluates each classifier once
+per problem under the configured normalisation condition.
+
+These settings define reproducible reference baselines.
+They have not been established as optimal hyperparameters.
+
+### Evaluation methodology
+
+Each outer fold holds out one participant for testing.
+A fresh classifier pipeline is fitted using the remaining
+participants.
+
+Learned pipeline transformations and classifier fitting
+use the training fold. Participant-specific resting-state
+normalisation uses the established D6 resting reference.
+
+The evaluation validates subject separation, prediction
+coverage and class probabilities.
+
+| Problem | Eligible participants | Windows |
+|---|---:|---:|
+| a | 20 | 7,020 |
+| b | 20 | 3,539 |
+| c | 19 | 3,363 |
+
+Across all five classifiers, the default configuration
+requires 295 outer-fold pipeline fits.
+
+### Separation from hyperparameter optimisation
+
+The existing classifier search grids remain in the
+`models` configuration.
+
+The standard D8 execution uses fixed parameters and
+does not execute hyperparameter grid search.
+
+The E5 optimisation workflow retains the existing nested
+cross-validation implementation. E7 permutation testing
+also remains a separate scientific workflow.
+
+Fixed-baseline scores and optimised experimental scores
+must be identified separately in reports and comparisons.
+Reproducing the D8 baseline does not establish reproduction
+of the complete optimised E5 or E7 results.
+
+### Generated outputs
+
+| Output | Location |
+|---|---|
+| Feature table | data/processed/features_w4_o50_emdoff.parquet |
+| Classification summary | results/baseline/summary.csv |
+| Participant metrics | results/baseline/*.csv, excluding summary.csv |
+| Window predictions | results/baseline/predictions/*.csv |
+
+The default execution generates 15 participant-metric CSVs,
+15 prediction CSVs and one summary CSV containing 30 rows
+across window-level and recording-level evaluation.
+
+Baseline run identifiers end in `__baseline`.
 
 ### Download reliability
 
-Transient HTTP errors 429, 500, 502, 503 and 504 are handled
-using at most three connection-opening attempts.
+The downloader uses a bounded retry policy for transient
+HTTP and network failures, including connection resets,
+timeouts and interrupted response transfers.
 
-Retries use delays of two and four seconds and a fresh
-URL query parameter. Existing SHA-256 integrity verification
-and incomplete-file cleanup remain unchanged.
+Supported retryable HTTP status codes are 429, 500, 502,
+503 and 504.
 
-The retry mechanism does not guarantee recovery from
-prolonged server outages or interrupted response streams.
+Each file has a maximum of three attempts, with delays
+of two and four seconds. Retries use a fresh URL query
+parameter.
 
-### Acceptance validation
+Temporary files are rewritten from the beginning on retry.
+Files with an expected SHA-256 checksum are verified
+before replacing their destination.
 
-A temporary fresh clone containing no previously downloaded
-EEG data or generated features was tested independently.
+Previously verified dataset files are reused when the
+pipeline is restarted. Persistent network failures and
+checksum mismatches are reported to the user.
 
-The controlled configuration used problem (a), logistic
-regression, all 170 features, the existing hyperparameter
-grid, both rest-normalisation conditions and two parallel
-workers. The existing Python environment was reused.
+### Validation on real EEG data
 
-| Validation requirement | Result |
-|---|---|
-| D8 integration tests | 9/9 passed |
-| Download retry tests | 5/5 passed |
-| Original repository regression | 358/358 passed |
-| Fresh-clone regression | 358/358 passed |
-| Independently acquired files verified | 241/241 |
+The revised pipeline was evaluated using the existing
+local dataset and a separate temporary clone containing
+the revised source files.
+
+The temporary clone started without EEG data, converted
+recordings, generated features or classification results.
+Both executions used the same local Python environment.
+
+An interrupted acquisition was resumed after improving
+the download recovery implementation. The resumed execution
+reused 141 verified files and downloaded the remaining 100.
+
+A connection reset and an HTTP 502 response were both
+successfully recovered through automatic retries.
+
+| Validation | Result |
+|---|---:|
+| Original dataset CSV files verified | 241/241 |
 | EEG recordings converted | 240/240 |
-| Full feature table | 14,134 x 175 |
-| Feature cells compared exactly | 2,473,450 |
-| Controlled classification experiments | 2/2 |
-| Classification output files compared | 5 |
-| Classification cells compared exactly | 112,872 |
-| Total cells compared exactly | 2,586,322 |
+| Original feature-table windows | 14,134 |
+| Eligible windows | 14,075 |
+| Feature table dimensions | 14,134 × 175 |
+| Classification experiments | 15/15 |
+| Classification CSV files | 31/31 |
+| Summary rows | 30 |
+| Feature-table cells compared | 2,473,450 |
+| Classification cells compared | 595,470 |
+| Total cells compared | 3,068,920 |
 | Numerical differences | 0 |
+| D8 pipeline and baseline tests | 26/26 |
+| Download recovery tests | 7/7 |
+| Complete regression suite | 408/408 |
 
-The final successful invocation took 538.53 seconds.
-This excludes earlier interrupted download attempts.
+The regenerated feature table and all 31 classification
+CSV files matched the reference execution exactly when
+compared as pandas DataFrames.
 
-Download interruptions were recovered through checksum-verified
-file reuse and a targeted remote download using a fresh
-query parameter. No EEG data were copied from the original
-project into the temporary clone.
+### Measured execution time
 
-The regenerated feature table and all five controlled
-classification result files were numerically identical
-between the original and fresh repositories.
+Validation was performed on macOS with 14 logical CPUs,
+36 GiB memory and Python 3.15.3.
+
+| Execution | Wall-clock duration |
+|---|---:|
+| Full baseline pipeline with prepared dataset | 8 min 19 s |
+| Resumed execution including 100 downloads | 18 min 32 s |
+
+The resumed duration excludes the initial acquisition of
+141 files. End-to-end cold-start and Google Colab runtime
+measurements require separate validation.
+
+Runtime depends on hardware, network conditions and
+software versions.
+
+### Automated tests
+
+Run the dedicated pipeline and download tests:
+
+    python -m pytest tests/test_run.py tests/test_d8_baseline.py tests/test_download_retry.py -q
+
+Run the complete regression suite:
+
+    python -m pytest -q
 
 ### Scope and limitations
 
-The controlled test validates end-to-end software integration
-and reproducibility. It does not establish completion of all
-30 default classification experiments or the separate
-ablation and permutation workloads.
+The validation demonstrates exact numerical agreement
+between the two tested executions on the same machine
+and software environment.
 
-An earlier full default execution completed the 12 logistic
-regression and LDA experiments before it was interrupted
-during the SVM stage following parallel worker warnings.
-
-Completion of the full E5 computational workload remains
-a separate subsequent activity.
+It does not establish cross-platform numerical identity,
+statistical significance, optimal classifier performance
+or completion of the independent optimisation, ablation
+and permutation experiments.
 
 ## D9 — Report-ready preprocessing figures
 

@@ -379,7 +379,7 @@ cv: {inner_splits: 5, n_jobs: -1}
 permutation: {n: 500}
 ```
 
-Run with: `python run.py <download|features|experiments|figures|all> --config configs/default.yaml`
+Run with `python run.py --config configs/default.yaml`. The standard execution generates fixed-baseline results in `results/baseline/`. Figure generation and optimised experiments use separate scripts.
 
 
 ### D3 preprocessing implementation details
@@ -2329,55 +2329,106 @@ are documented in `README.md`.
 
 ### D8 implementation — Unified pipeline execution
 
-The root-level run.py connects the existing D2-D7,
-F7 and E5 implementations.
+The root-level `run.py` provides the standard fixed-parameter
+baseline execution.
 
     python run.py
 
-The existing configs/default.yaml configuration is extended
-with paths.parquet, run.problems and run.features.
+#### Command-line interface
 
-The classifier list is obtained from the existing models
-configuration. Scientific default settings remain unchanged.
+| Argument | Behaviour |
+|---|---|
+| `--config` | Select an alternative YAML configuration |
+| `--results` | Select an explicit classification output directory |
+| `--skip-download` | Use an existing prepared dataset |
 
-Optional execution arguments:
+The default CLI output directory is `results/baseline/`.
+An explicit `--results` value overrides this destination.
 
-- --config: alternative configuration file.
-- --results: independent results directory.
-- --skip-download: use an existing local dataset.
+Existing classification summaries are protected against
+accidental overwriting.
 
-Feature generation remains the responsibility of F7.
-Recording exclusion and resting-state normalisation remain
-the responsibility of the existing evaluation pipeline.
+#### Configuration contract
 
-The D2 download implementation now retries transient HTTP
-errors using bounded backoff without bypassing checksum checks.
+The existing `models` section defines classifier availability
+and optimisation grids.
 
-#### D8 validation outcome
+The `baseline` section provides fixed pipeline parameters
+for each selected classifier.
 
-- 9/9 dedicated pipeline integration tests passed.
-- 5/5 download retry tests passed.
-- 358/358 regression tests passed in both repositories.
-- Independently acquired 241 required files were verified.
-- All 240 EEG recordings were converted and processed.
-- The complete 14,134-row, 175-column feature table was rebuilt.
-- Two controlled logistic regression experiments completed.
-- Five classification result files were independently regenerated.
-- Exactly 2,586,322 cells agreed across features and results.
+Every requested baseline classifier must have a non-empty
+parameter dictionary.
 
-Fresh-clone validation used the existing Python environment,
-a reduced classification configuration and resumed downloads
-following HTTP interruptions.
+The `run.problems` setting selects problems a, b and c.
+The `run.features` setting supports all and bandpower.
+The configured `features.rest_normalise` value determines
+the normalisation condition used by the baseline runner.
 
-All existing scientific preprocessing and feature-table
-interfaces remain unchanged.
+#### Evaluation interface
 
-Full E5 execution, ablations and permutation testing remain
-separate activities.
+The module `src/evaluate/baseline.py` provides
+`predict_fixed(X, y, groups, pipeline)`.
 
-Further execution instructions and validation limitations
+The implementation uses leave-one-subject-out evaluation
+with a fresh cloned classifier pipeline for every outer fold.
+
+The returned DataFrame preserves input-row order and
+contains subject identifiers, true labels, predicted
+labels and class probability columns.
+
+The existing `run_experiment` interface accepts an optional
+keyword-only `fixed_params` argument.
+
+- `fixed_params=None` preserves nested cross-validation.
+- A non-empty parameter dictionary selects fixed evaluation.
+
+Existing E5 and E7 callers retain their optimisation behaviour
+when they omit the new argument.
+
+#### Output contract
+
+The standard baseline identifier is:
+
+    {problem}__{features}__{model}__{normalisation}__baseline
+
+The default execution produces 15 experiments, 15 prediction
+files, 15 participant-metric files and a 30-row summary.
+
+Baseline and optimised experimental outputs remain separate.
+
+Existing feature-table, recording-exclusion and metric
+interfaces are preserved.
+
+#### Download recovery
+
+The downloader applies a shared three-attempt limit across
+retryable HTTP failures and interrupted network transfers.
+
+Temporary-file cleanup, checksum validation and replacement
+of verified files are preserved.
+
+#### Validation outcome
+
+- 26 dedicated D8 integration and baseline tests passed.
+- Seven download recovery tests passed.
+- All 408 regression tests passed.
+- All 241 required dataset files were verified.
+- All 240 EEG recordings were converted.
+- All 15 fixed-baseline experiments completed.
+- All 31 classification CSV files matched the reference run.
+- Exactly 3,068,920 feature and classification cells agreed.
+
+The temporary clone reused the existing Python environment
+and resumed interrupted dataset acquisition.
+
+The prepared-data execution took 8 min 19 s.
+The resumed execution took 18 min 32 s.
+
+These timings exclude a complete uninterrupted cold-start
+measurement. Google Colab validation remains part of D11.
+
+Further execution instructions and scientific limitations
 are documented in README.md.
-
 
 ### D9 implementation — Preprocessing figures
 
@@ -2475,3 +2526,4 @@ D12 acceptance requirements are satisfied.
 | 2026-12-20 — D9 refinement: Harmonized preprocessing figures with the D7 colour palette and added scientific annotations, IMF frequency peaks and reconstruction diagnostics. Preserved numerical results. Passed 7 dedicated tests and 365 regression tests at commit 346ec93. | Giannis (CS-1) | Zoe notified through D10 handover |
 | 2026-12-20 — D10: Prepared the scientific data and preprocessing report, including final D9 figures, methodology, unusual recording durations, configuration parameters and scientific limitations. Delivered editable Word and PDF versions to Zoe. Shared-draft acceptance confirmed by Zoe. D10 completed. | Giannis (CS-1) | Zoe notified |
 | 2026-12-20 — D12: Prepared three-slide and ten-slide data and preprocessing presentations using the final D9 figures and D10 methodology. Delivered to Zoe, confirmed integration into the shared PowerPoint and completed the timed rehearsal. D12 completed. | Giannis (CS-1) | Zoe notified |
+| 2026-12-25 — D8 revision: Introduced five fixed classifier baselines with subject-wise evaluation and isolated outputs. Preserved E5 and E7 optimisation grids. Extended download recovery to interrupted transfers. Completed 15 real-data experiments and verified exact agreement across 3,068,920 cells. All 408 regression tests passed. | Giannis (CS-1) | Not yet |

@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from src.evaluate.baseline import predict_fixed
 from src.evaluate.cv import run_nested_cv
 from src.evaluate.metrics import per_subject_metrics
 from src.models.pipeline import build
@@ -46,8 +47,24 @@ def drop_excluded(table, config):
     return table[[r not in excluded for r in recordings]]
 
 
-def run_experiment(table, problem, features, model_name, config, tag=""):
-    """Cross-validate one model on one problem; write predictions, scores and summary."""
+def run_experiment(
+    table,
+    problem,
+    features,
+    model_name,
+    config,
+    tag="",
+    *,
+    fixed_params=None,
+):
+    """Evaluate one classifier and save predictions, scores and summary.
+
+    With fixed_params=None, preserve the existing nested
+    cross-validation and hyperparameter optimisation procedure.
+
+    With fixed_params supplied, evaluate predefined classifier
+    settings using leave-one-subject-out cross-validation.
+    """
     table = drop_excluded(table, config)
     columns = [c for c in table.columns
                if "__" in c and c.startswith(FEATURE_SETS[features])]
@@ -60,8 +77,36 @@ def run_experiment(table, problem, features, model_name, config, tag=""):
     rows, y = select_problem(table, problem)
 
     pipeline, param_grid = build(model_name, config)
-    out = run_nested_cv(rows[columns], y, rows["subject"],
-                        pipeline, param_grid, config["cv"])
+
+    if fixed_params is None:
+        # Existing E5 evaluation and optimisation procedure.
+        out = run_nested_cv(
+            rows[columns],
+            y,
+            rows["subject"],
+            pipeline,
+            param_grid,
+            config["cv"],
+        )
+
+    else:
+        # D8 fixed-parameter baseline evaluation.
+        if not isinstance(fixed_params, dict) or not fixed_params:
+            raise ValueError(
+                "Fixed baseline parameters must be a non-empty dictionary."
+            )
+
+        if not tag:
+            tag = "baseline"
+
+        pipeline.set_params(**fixed_params)
+
+        out = predict_fixed(
+            rows[columns],
+            y,
+            rows["subject"],
+            pipeline,
+        )
 
     # out has the same row order as rows, so the ids can be joined by position
     ids = rows[["subject", "experiment", "session", "window"]].reset_index(drop=True)

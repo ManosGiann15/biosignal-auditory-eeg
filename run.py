@@ -6,13 +6,87 @@ from copy import deepcopy
 from pathlib import Path
 from time import perf_counter
 
-from scripts.run_e5 import run_all
+from src.evaluate.experiment import run_experiment
 from src.data.download import download_dataset
 from src.features.build import build_features
 from src.features.spectral import load_config
 
 
 ROOT = Path(__file__).resolve().parent
+
+
+def run_all(table, config, problems, models, features="all"):
+    """Run fixed classifier baselines without grid search.
+
+    Each classifier is evaluated once per requested problem
+    using the configured rest-normalisation setting.
+    """
+
+    baseline = config.get("baseline", {})
+
+    missing = [
+        model for model in models
+        if not isinstance(baseline.get(model), dict)
+        or not baseline[model]
+    ]
+
+    if missing:
+        raise ValueError(
+            f"Missing fixed baseline settings for: {missing}"
+        )
+
+    norm = (
+        "rest"
+        if config["features"]["rest_normalise"]
+        else "none"
+    )
+
+    completed = []
+    total = len(models) * len(problems)
+
+    print("Evaluation: fixed classifier baselines")
+    print("Hyperparameter grid search: disabled")
+    print("Rest normalisation:", norm)
+    print("Planned experiments:", total)
+
+    for model in models:
+        for problem in problems:
+
+            name = (
+                f"{problem}__{features}__"
+                f"{model}__{norm}__baseline"
+            )
+
+            number = len(completed) + 1
+
+            print(
+                f"\n[{number}/{total}] Starting {name}",
+                flush=True,
+            )
+
+            start = perf_counter()
+
+            run_experiment(
+                table,
+                problem,
+                features,
+                model,
+                config,
+                tag="baseline",
+                fixed_params=baseline[model],
+            )
+
+            elapsed = perf_counter() - start
+
+            print(
+                f"[{number}/{total}] Completed {name} "
+                f"in {elapsed:.2f} s",
+                flush=True,
+            )
+
+            completed.append(name)
+
+    return completed
 
 
 def run_pipeline(config, skip_download=False):
@@ -66,7 +140,7 @@ def run_pipeline(config, skip_download=False):
     print("\n[2/3] Preprocessing and feature extraction")
     table = build_features(settings)
 
-    print("\n[3/3] Classification and evaluation")
+    print("\n[3/3] Fixed baseline classification and evaluation")
     completed = run_all(
         table,
         settings,
@@ -88,7 +162,7 @@ def run_pipeline(config, skip_download=False):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Run the auditory EEG analysis pipeline."
+        description="Run the auditory EEG fixed-baseline pipeline."
     )
 
     parser.add_argument(
@@ -112,8 +186,13 @@ def main():
     args = parser.parse_args()
     config = load_config(args.config)
 
+    # Keep baseline results separate from E5 and E7.
     if args.results is not None:
-        config["paths"]["results"] = str(args.results)
+        destination = args.results
+    else:
+        destination = Path(config["paths"]["results"]) / "baseline"
+
+    config["paths"]["results"] = str(destination)
 
     run_pipeline(config, skip_download=args.skip_download)
 

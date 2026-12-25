@@ -147,3 +147,41 @@ def test_checksum_mismatch_after_retry_preserves_original(
     assert opener.call_count == 2
     assert destination.read_bytes() == b"existing valid data"
     assert not destination.with_suffix(".csv.part").exists()
+
+
+class InterruptedResponse(BytesIO):
+    def read(self, size=-1):
+        if self.tell():
+            raise ConnectionResetError(54, "Connection reset by peer")
+        return super().read(7)
+
+
+def test_midstream_reset(monkeypatch, tmp_path):
+    dest = tmp_path / "signal.csv"
+    opener = Mock(side_effect=[InterruptedResponse(b"partial"), BytesIO(b"ok")])
+    sleeper = Mock()
+    monkeypatch.setattr(download, "urlopen", opener)
+    monkeypatch.setattr(download, "sleep", sleeper)
+    download.download_file(dest.name, dest, sha256(b"ok").hexdigest())
+    assert dest.read_bytes() == b"ok"
+    assert opener.call_count == 2
+    sleeper.assert_called_once_with(2)
+    assert not (tmp_path / "signal.csv.part").exists()
+
+
+def test_shared_retry_limit(monkeypatch, tmp_path):
+    dest = tmp_path / "signal.csv"
+    dest.write_bytes(b"old")
+    opener = Mock(side_effect=[
+        http_error(502), InterruptedResponse(b"partial"),
+        download.URLError(TimeoutError("timeout")),
+    ])
+    sleeper = Mock()
+    monkeypatch.setattr(download, "urlopen", opener)
+    monkeypatch.setattr(download, "sleep", sleeper)
+    with pytest.raises(download.URLError):
+        download.download_file(dest.name, dest)
+    assert opener.call_count == 3
+    assert [c.args[0] for c in sleeper.call_args_list] == [2, 4]
+    assert dest.read_bytes() == b"old"
+    assert not (tmp_path / "signal.csv.part").exists()
